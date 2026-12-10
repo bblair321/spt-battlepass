@@ -57,7 +57,7 @@ Restart **both** the SPT server and the game after a build. Copy fails if `SPT.S
 - **Exchange** has a search box, category chips (including **KEYS** and **ARMOR**), and **CAN AFFORD**. CLEAR resets the filters. Use **− / +** to buy up to 10 of a stack (or remaining stock). Hover an item icon for a quick inspect. Marked keys are not sold.
 - **Season** tracks this month’s completions, tickets earned/spent, leftover-crate mail, and lifetime totals. The header bar is monthly-challenge progress (`1 / 3`).
 - After a raid, a left-side card on the results screen lists what moved and tickets earned.
-- In raid, a top-right widget shows live progress. **F8** toggles it (rebind `InRaidWidgetKey` in BepInEx config). Finishing a challenge pops a toast. **PIN** a challenge on the Challenges tab to keep it at the top of the widget even on the wrong map. Turn the widget, toasts, raid-results card, and UI sounds on or off under **Settings**.
+- In raid, a top-right widget shows live progress. **F8** toggles it. **F6** opens the panel from the hideout or menus. Both keys rebind under **Settings**. Finishing a challenge pops a toast. **PIN** a challenge on the Challenges tab to keep it at the top of the widget even on the wrong map. Turn the widget, toasts, raid-results card, and UI sounds on or off under **Settings**.
 
 ## Catalog
 
@@ -81,7 +81,7 @@ Daily reroll costs **1 ticket** (3 max per day). Weekly reroll costs **2** (1 ma
 - `SurviveNight` / `SurviveDay` use the raid's time of day. Any challenge can also set `"timeOfDay": "night"` or `"day"`.
 - `FindInRaid` counts FIR items of `"tpl"` you extract with (you keep them). `FindInRaidCategory` counts FIR items under a parent (`"parent": "medkit"` / `electronics` / `barter` / `meds` / `drugs` / `building` / `info`, or a raw parent tpl). `HandOver` is a **TURN IN** on the challenge card and removes items from stash.
 - `KillBoss` uses `"boss": "killa"` (also `tagilla`, `bully` for Reshala, or a full `bossKilla` role).
-- `ExtractNamed` uses `"extract": "Dorms V-Ex"` (or `ZB-1011`, etc.). Labyrinth and Terminal maps are `labyrinth` and `terminal`.
+- `ExtractNamed` uses `"extract": "Dorms V-Ex"` (or `ZB-1011`, etc.). A map challenge only rolls when that location is enabled and has a scene, so unfinished maps such as Terminal and Labyrinth are skipped. A challenge already rolled on an unavailable map is replaced the next time the server builds your pass.
 
 ## Fika / coop
 

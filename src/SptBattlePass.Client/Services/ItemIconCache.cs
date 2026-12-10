@@ -17,6 +17,7 @@ internal static class BattlePassItemIcons
     private const float RetryDelay = 2f;
 
     private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+    private static readonly Dictionary<string, string> Descriptions = new Dictionary<string, string>();
     private static readonly HashSet<string> Queued = new HashSet<string>();
     private static readonly Queue<string> Pending = new Queue<string>();
     private static readonly Dictionary<string, Miss> Misses = new Dictionary<string, Miss>();
@@ -50,6 +51,16 @@ internal static class BattlePassItemIcons
 
         Cache.Remove(templateId);
         return null;
+    }
+
+    public static string Description(string templateId)
+    {
+        if (string.IsNullOrEmpty(templateId))
+        {
+            return "";
+        }
+
+        return Descriptions.TryGetValue(templateId, out string text) ? text ?? "" : "";
     }
 
     public static bool IsLoading(string templateId)
@@ -151,6 +162,7 @@ internal static class BattlePassItemIcons
                 yield break;
             }
 
+            RememberDescription(templateId, item);
             task = ItemViewFactory.GetItemSpriteAsync(item, 1);
         }
         catch (Exception exception)
@@ -280,6 +292,66 @@ internal static class BattlePassItemIcons
             _singletonInstance = instance;
             return;
         }
+    }
+
+    private static void RememberDescription(string templateId, Item item)
+    {
+        string text = ReadText(item, "LocalizedDescription", "Description");
+        if (text.Length > 220)
+        {
+            text = text.Substring(0, 217).TrimEnd() + "...";
+        }
+
+        Descriptions[templateId] = text;
+    }
+
+    private static string ReadText(Item item, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            try
+            {
+                MethodInfo method = item.GetType().GetMethod(
+                    name,
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null,
+                    Type.EmptyTypes,
+                    null);
+                if (method != null && method.ReturnType == typeof(string))
+                {
+                    string value = method.Invoke(item, null) as string;
+                    if (IsReadable(value))
+                    {
+                        return value.Trim();
+                    }
+                }
+
+                PropertyInfo property = item.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (property != null && property.PropertyType == typeof(string))
+                {
+                    string value = property.GetValue(item) as string;
+                    if (IsReadable(value))
+                    {
+                        return value.Trim();
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        return "";
+    }
+
+    private static bool IsReadable(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length < 8)
+        {
+            return false;
+        }
+
+        return value.IndexOf(' ') >= 0;
     }
 
     private static void NoteMiss(string templateId, bool permanent)

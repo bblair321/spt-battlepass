@@ -19,6 +19,13 @@ public sealed class BattlePassPanel
         Settings
     }
 
+    private enum KeyCapture
+    {
+        None,
+        Widget,
+        Open
+    }
+
     private bool _visible;
     private View _view;
     private readonly Vector2[] _viewScroll = new Vector2[5];
@@ -37,10 +44,12 @@ public sealed class BattlePassPanel
     private string _hoverTpl;
     private string _hoverCaption;
     private Vector2 _hoverMouse;
+    private KeyCapture _capture;
     private GUIStyle _title;
     private GUIStyle _header;
     private GUIStyle _body;
     private GUIStyle _small;
+    private GUIStyle _smallWrap;
     private GUIStyle _button;
     private GUIStyle _tabOn;
     private GUIStyle _tabOff;
@@ -95,6 +104,7 @@ public sealed class BattlePassPanel
     public void Hide()
     {
         _visible = false;
+        _capture = KeyCapture.None;
         SoundUtil.Play("MenuEscape", "ButtonClick");
     }
 
@@ -147,6 +157,24 @@ public sealed class BattlePassPanel
         _layoutWidth = window.width - 48f;
 
         Event ev = Event.current;
+        if (_capture != KeyCapture.None && ev != null && ev.type == EventType.KeyDown)
+        {
+            if (ev.keyCode != KeyCode.None && ev.keyCode != KeyCode.Escape)
+            {
+                var entry = _capture == KeyCapture.Widget
+                    ? BattlePassSettings.WidgetKey
+                    : BattlePassSettings.OpenKey;
+                if (entry != null)
+                {
+                    entry.Value = ev.keyCode;
+                    SoundUtil.Play("ButtonClick", "TabButton");
+                }
+            }
+
+            _capture = KeyCapture.None;
+            ev.Use();
+        }
+
         if (ev != null
             && (ev.type == EventType.MouseDown
                 || ev.type == EventType.MouseUp
@@ -182,18 +210,6 @@ public sealed class BattlePassPanel
                 : $"{_status.SeasonThemeName} — {_status.SeasonThemeBlurb}";
             GUILayout.Label(blurb, _small);
         }
-        if (_status != null)
-        {
-            DrawSeasonStrip(_status);
-            DrawPremiumBanner(_status);
-        }
-
-        if (_status != null && _status.LastCrateTickets > 0)
-        {
-            string grade = string.IsNullOrEmpty(_status.LastCrateGrade) ? "crate" : _status.LastCrateGrade;
-            GUILayout.Label($"Unspent tickets from {_status.LastCrateSeasonId} were mailed as a {grade}.", _small);
-        }
-
         if (!string.IsNullOrEmpty(_shopNotice))
         {
             GUILayout.Label(_shopNotice, _notice);
@@ -415,6 +431,8 @@ public sealed class BattlePassPanel
 
     private void DrawTrack(BattlePassStatusDto status)
     {
+        DrawPremiumBanner(status);
+        GUILayout.Space(10f);
         int max = Math.Max(0, status.TrackMaxLevel);
         int level = Math.Max(0, status.TrackLevel);
         GUILayout.BeginVertical(_cardStyle);
@@ -432,10 +450,6 @@ public sealed class BattlePassPanel
             GUILayout.Label($"{status.TrackXp} pass XP", _small);
         }
 
-        if (!status.Premium)
-        {
-            GUILayout.Label("Premium is locked. Use BUY PREMIUM at the top of this panel.", _need);
-        }
         GUILayout.Space(8f);
         int barCurrent = status.TrackXpForLevel > 0 ? status.TrackXpIntoLevel : 1;
         int barMax = status.TrackXpForLevel > 0 ? status.TrackXpForLevel : 1;
@@ -552,17 +566,18 @@ public sealed class BattlePassPanel
 
     private void DrawSeason(BattlePassStatusDto status)
     {
-        int monthlyDone = CountCompleted(status.Challenges?.Monthly);
-        int monthlyTotal = status.Challenges?.Monthly?.Count ?? 0;
+        DrawSeasonStrip(status);
+        if (status.LastCrateTickets > 0)
+        {
+            string grade = string.IsNullOrEmpty(status.LastCrateGrade) ? "crate" : status.LastCrateGrade;
+            GUILayout.Label($"Unspent tickets from {status.LastCrateSeasonId} were mailed as a {grade}.", _small);
+            GUILayout.Space(6f);
+        }
 
+        GUILayout.Space(8f);
         GUILayout.BeginVertical(_cardStyle);
         GUILayout.Label("THIS MONTH", _header);
-        GUILayout.Label($"{monthlyDone} / {Math.Max(1, monthlyTotal)} monthly challenges", _body);
-        DrawProgress(
-            monthlyDone,
-            Math.Max(1, monthlyTotal),
-            monthlyDone >= monthlyTotal && monthlyTotal > 0 ? "complete" : monthlyDone > 0 ? "in_progress" : "not_started");
-        GUILayout.Space(10f);
+        GUILayout.Space(6f);
         GUILayout.BeginHorizontal();
         DrawMetric("EARNED", status.TicketsEarnedSeason.ToString());
         GUILayout.Space(8f);
@@ -642,9 +657,16 @@ public sealed class BattlePassPanel
             "Slide in at raid start and when a challenge moves.",
             BattlePassSettings.WidgetAutoShow);
         GUI.enabled = true;
-        string key = BattlePassSettings.WidgetKey != null ? BattlePassSettings.WidgetKey.Value.ToString() : "F8";
-        DrawStatRow("Toggle key", key);
-        GUILayout.Label("Rebind InRaidWidgetKey in the BepInEx config if you want a different key.", _small);
+        DrawKeyBind(
+            "Widget key",
+            "Show or hide the in-raid challenge widget.",
+            BattlePassSettings.WidgetKey,
+            KeyCapture.Widget);
+        DrawKeyBind(
+            "Open key",
+            "Open this panel from the hideout or menus. Does nothing in a raid.",
+            BattlePassSettings.OpenKey,
+            KeyCapture.Open);
         DrawToggle(
             "Complete toasts",
             "Bottom-right popup when a challenge hits its target.",
@@ -673,6 +695,31 @@ public sealed class BattlePassPanel
         GUILayout.EndVertical();
         GUILayout.Space(8f);
         GUILayout.Label("These settings save in the BepInEx config and persist between sessions.", _small);
+    }
+
+    private void DrawKeyBind(string label, string hint, BepInEx.Configuration.ConfigEntry<KeyCode> entry, KeyCapture capture)
+    {
+        if (entry == null)
+        {
+            return;
+        }
+
+        bool capturing = _capture == capture;
+        GUILayout.BeginHorizontal();
+        GUILayout.BeginVertical();
+        GUILayout.Label(label, _body);
+        GUILayout.Label(capturing ? "Press a key. Esc cancels." : hint, _small);
+        GUILayout.EndVertical();
+        GUILayout.FlexibleSpace();
+        string caption = capturing ? "PRESS A KEY" : entry.Value.ToString();
+        if (GUILayout.Button(caption, capturing ? _tabOn : _button, GUILayout.Width(140f), GUILayout.Height(36f)))
+        {
+            _capture = capturing ? KeyCapture.None : capture;
+            SoundUtil.Play("ButtonClick", "TabButton");
+        }
+
+        GUILayout.EndHorizontal();
+        GUILayout.Space(8f);
     }
 
     private void DrawToggle(string label, string hint, BepInEx.Configuration.ConfigEntry<bool> entry)
@@ -768,6 +815,24 @@ public sealed class BattlePassPanel
             if (state == "complete")
             {
                 GUI.color = new Color(1f, 1f, 1f, 0.55f);
+                GUILayout.BeginHorizontal(_cardStyle);
+                GUILayout.Box(GUIContent.none, AccentBox(state), GUILayout.Width(3f), GUILayout.Height(22f));
+                GUILayout.Space(8f);
+                GUILayout.Label(challenge.Name, _body, GUILayout.Height(22f));
+                GUILayout.FlexibleSpace();
+                if (challenge.TicketReward > 0)
+                {
+                    TicketArt.DrawLayout(16f);
+                    GUILayout.Space(4f);
+                    GUILayout.Label($"+{challenge.TicketReward}", _small, GUILayout.Height(22f));
+                    GUILayout.Space(8f);
+                }
+
+                GUILayout.Label(StateLabel(state), StateStyle(state), GUILayout.Height(22f));
+                GUILayout.EndHorizontal();
+                GUI.color = previousColor;
+                GUILayout.Space(4f);
+                continue;
             }
 
             GUILayout.BeginHorizontal(_cardStyle);
@@ -1313,9 +1378,10 @@ public sealed class BattlePassPanel
             return;
         }
 
+        string description = BattlePassItemIcons.Description(_hoverTpl);
         Vector2 mouse = Event.current.mousePosition;
-        float width = 260f;
-        float height = 88f;
+        float width = 280f;
+        float height = string.IsNullOrEmpty(description) ? 78f : 132f;
         float x = Mathf.Min(mouse.x + 18f, Screen.width - width - 12f);
         float y = Mathf.Min(mouse.y + 18f, Screen.height - height - 12f);
         var box = new Rect(x, y, width, height);
@@ -1323,23 +1389,27 @@ public sealed class BattlePassPanel
         TarkovUi.Frame(box);
         GUILayout.BeginArea(new Rect(box.x + 10f, box.y + 10f, box.width - 20f, box.height - 20f));
         GUILayout.BeginHorizontal();
-        DrawItemIcon(_hoverTpl, 52f, Color.white);
+        DrawItemIcon(_hoverTpl, 52f, Color.white, trackHover: false);
         GUILayout.Space(8f);
         GUILayout.BeginVertical();
         GUILayout.Label(string.IsNullOrEmpty(_hoverCaption) ? "Item" : _hoverCaption, _body);
-        GUILayout.Label("Hover inspect", _small);
+        if (!string.IsNullOrEmpty(description))
+        {
+            GUILayout.Label(description, _smallWrap);
+        }
+
         GUILayout.EndVertical();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
     }
 
-    private void DrawItemIcon(string tpl, float size, Color tint, string caption = null)
+    private void DrawItemIcon(string tpl, float size, Color tint, string caption = null, bool trackHover = true)
     {
         Rect area = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
         GUI.DrawTexture(area, _iconBg);
         BattlePassItemIcons.Request(tpl);
         Sprite sprite = BattlePassItemIcons.Get(tpl);
-        if (Event.current != null && area.Contains(Event.current.mousePosition) && !string.IsNullOrEmpty(tpl))
+        if (trackHover && Event.current != null && area.Contains(Event.current.mousePosition) && !string.IsNullOrEmpty(tpl))
         {
             _hoverTpl = tpl;
             _hoverCaption = caption;
@@ -1483,6 +1553,7 @@ public sealed class BattlePassPanel
         _header = TarkovUi.Label(16, Color.white, FontStyle.Bold);
         _body = TarkovUi.Label(16, TarkovUi.Text, FontStyle.Normal, TextAnchor.UpperLeft, true);
         _small = TarkovUi.Label(13, TarkovUi.Grey);
+        _smallWrap = TarkovUi.Label(13, TarkovUi.Grey, wrap: true);
         _button = TarkovUi.Button(13, TarkovUi.Grey, TarkovUi.Btn, TarkovUi.Amber, TarkovUi.BtnHover);
         _tabOn = TarkovUi.Button(13, TarkovUi.Amber, TarkovUi.TabOn, TarkovUi.Amber, TarkovUi.BtnHover);
         _tabOff = TarkovUi.Button(13, TarkovUi.Grey, TarkovUi.Btn, TarkovUi.Amber, TarkovUi.BtnHover);

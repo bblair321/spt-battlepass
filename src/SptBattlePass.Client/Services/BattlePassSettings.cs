@@ -13,6 +13,7 @@ internal static class BattlePassSettings
     public static ConfigEntry<bool> SoundsEnabled { get; private set; }
     public static ConfigEntry<bool> RaidSummaryEnabled { get; private set; }
     public static ConfigEntry<KeyCode> WidgetKey { get; private set; }
+    public static ConfigEntry<KeyCode> OpenKey { get; private set; }
 
     public static ConfigEntry<string> PinnedChallenge { get; private set; }
 
@@ -27,6 +28,7 @@ internal static class BattlePassSettings
         WidgetEnabled = config.Bind("UI", "InRaidWidget", true, "Show the in-raid challenge widget.");
         WidgetAutoShow = config.Bind("UI", "InRaidWidgetAutoShow", true, "Slide the widget in at raid start and when a challenge moves.");
         WidgetKey = config.Bind("UI", "InRaidWidgetKey", KeyCode.F8, "In-raid: show or hide the battle pass challenge widget.");
+        OpenKey = config.Bind("UI", "OpenKey", KeyCode.F6, "Hideout and menus: open the battle pass panel.");
         ToastsEnabled = config.Bind("UI", "ChallengeToasts", true, "Show challenge-complete toasts in raid.");
         SoundsEnabled = config.Bind("UI", "UiSounds", true, "Play Tarkov UI sounds for battle pass actions.");
         RaidSummaryEnabled = config.Bind("UI", "RaidSummary", true, "Show the battle pass card on the raid results screen.");

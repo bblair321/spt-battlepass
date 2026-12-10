@@ -4,6 +4,7 @@ using SPTarkov.Server.Core.Extensions;
 using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Servers;
 using SPTarkov.Server.Core.Services.Modding;
 using SptBattlePass.Server.Models;
@@ -18,7 +19,8 @@ public class BattlePassService(
     ShopDelivery shopDelivery,
     SaveServer saveServer,
     ProfileHelper profileHelper,
-    SPTarkov.Server.Core.Helpers.Items.ItemHelper itemHelper)
+    SPTarkov.Server.Core.Helpers.Items.ItemHelper itemHelper,
+    LocationTable locationTable)
 {
     public const string ProfileModKey = "com.bblai.battlepass";
     private const int MaxTrackedRaidIds = 24;
@@ -594,6 +596,21 @@ public class BattlePassService(
             changed = true;
         }
 
+        if (ReplaceUnplayable(state.Challenges.Daily, catalog.Daily, "daily", profileId, state.DailyKey, SeasonClock.DailyExpiryIso(now)))
+        {
+            changed = true;
+        }
+
+        if (ReplaceUnplayable(state.Challenges.Weekly, catalog.Weekly, "weekly", profileId, state.WeeklyKey, SeasonClock.WeeklyExpiryIso(now)))
+        {
+            changed = true;
+        }
+
+        if (ReplaceUnplayable(state.Challenges.Monthly, catalog.Monthly, "monthly", profileId, state.MonthlyKey, SeasonClock.MonthlyExpiryIso(now)))
+        {
+            changed = true;
+        }
+
         return new RolloverResult { Changed = changed, MailedCrate = mailedCrate };
     }
 
@@ -744,8 +761,93 @@ public class BattlePassService(
         string seedSuffix = "")
     {
         int count = Math.Clamp(catalog.Config.ChallengesPerBucket, 1, 6);
-        var picked = PickMixed(pool, count, profileId + "|" + periodKey + seedSuffix);
-        return picked.Select(template => new BattlePassChallenge
+        var picked = PickMixed(PlayablePool(pool), count, profileId + "|" + periodKey + seedSuffix);
+        return picked.Select(template => ToChallenge(template, category, periodKey, expiresAt, seedSuffix)).ToList();
+    }
+
+    private List<ChallengeTemplate> PlayablePool(IReadOnlyList<ChallengeTemplate> pool)
+    {
+        return pool
+            .Where(template => template != null && !string.IsNullOrEmpty(template.Id) && PlayableMaps.IsPlayable(locationTable, template.Map))
+            .ToList();
+    }
+
+    private bool ReplaceUnplayable(
+        List<BattlePassChallenge>? challenges,
+        IReadOnlyList<ChallengeTemplate> pool,
+        string category,
+        string profileId,
+        string periodKey,
+        string expiresAt)
+    {
+        if (challenges == null || challenges.Count == 0 || !PlayableMaps.HasLocations(locationTable))
+        {
+            return false;
+        }
+
+        bool changed = false;
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        foreach (BattlePassChallenge challenge in challenges)
+        {
+            if (!string.IsNullOrEmpty(challenge?.TemplateId))
+            {
+                used.Add(challenge.TemplateId);
+            }
+        }
+
+        for (int i = challenges.Count - 1; i >= 0; i--)
+        {
+            BattlePassChallenge current = challenges[i];
+            if (current == null || PlayableMaps.IsPlayable(locationTable, current.Map))
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(current.TemplateId))
+            {
+                used.Remove(current.TemplateId);
+            }
+
+            string oldId = current.TemplateId ?? current.Name ?? i.ToString();
+            ChallengeTemplate? replacement = PickPlayableReplacement(pool, used, profileId + "|" + periodKey + "|fix|" + oldId);
+            if (replacement == null)
+            {
+                logger.Info($"[BattlePass] dropped unplayable challenge {oldId} map={current.Map}");
+                challenges.RemoveAt(i);
+                changed = true;
+                continue;
+            }
+
+            used.Add(replacement.Id);
+            string expires = string.IsNullOrEmpty(current.ExpiresAt) ? expiresAt : current.ExpiresAt;
+            challenges[i] = ToChallenge(replacement, category, periodKey, expires, "|fix:" + oldId);
+            logger.Info($"[BattlePass] replaced unplayable {oldId} map={current.Map} with {replacement.Id}");
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    private ChallengeTemplate? PickPlayableReplacement(IReadOnlyList<ChallengeTemplate> pool, HashSet<string> used, string seed)
+    {
+        var list = PlayablePool(pool).Where(template => !used.Contains(template.Id)).ToList();
+        if (list.Count == 0)
+        {
+            return null;
+        }
+
+        var rng = new Random(DeterministicSeed(seed));
+        return list[rng.Next(list.Count)];
+    }
+
+    private static BattlePassChallenge ToChallenge(
+        ChallengeTemplate template,
+        string category,
+        string periodKey,
+        string expiresAt,
+        string seedSuffix)
+    {
+        return new BattlePassChallenge
         {
             InstanceId = string.IsNullOrEmpty(seedSuffix)
                 ? $"{periodKey}:{template.Id}"
@@ -769,7 +871,7 @@ public class BattlePassService(
             Boss = template.Boss,
             Extract = template.Extract,
             TimeOfDay = template.TimeOfDay
-        }).ToList();
+        };
     }
 
     private static List<ChallengeTemplate> PickMixed(IReadOnlyList<ChallengeTemplate> pool, int count, string seed)

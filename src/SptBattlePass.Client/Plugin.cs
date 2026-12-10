@@ -262,6 +262,15 @@ public class Plugin : BaseUnityPlugin
             SoundUtil.Play("ButtonClick", "TabButton");
         }
 
+        if (!RaidProgress.Active
+            && !_panel.IsVisible
+            && BattlePassSettings.OpenKey != null
+            && BattlePassSettings.OpenKey.Value != KeyCode.None
+            && Input.GetKeyDown(BattlePassSettings.OpenKey.Value))
+        {
+            _panel.Show();
+        }
+
         if (_raidSummary.IsVisible && FindObjectOfType<SessionResultExitStatus>() == null)
         {
             _raidSummary.Hide();

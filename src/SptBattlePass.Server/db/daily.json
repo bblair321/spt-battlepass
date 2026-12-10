@@ -76,7 +76,5 @@
   { "id": "d_extract_customs_night", "name": "Night Customs", "description": "Extract from Customs during a night raid.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "bigmap", "timeOfDay": "night" },
   { "id": "d_kill_killa", "name": "Interchange royalty", "description": "Kill Killa.", "type": "KillBoss", "target": 1, "ticketReward": 1, "boss": "killa" },
   { "id": "d_extract_dorms_vex", "name": "Dorms taxi", "description": "Extract from Customs through Dorms V-Ex.", "type": "ExtractNamed", "target": 1, "ticketReward": 1, "extract": "Dorms V-Ex", "map": "bigmap" },
-  { "id": "d_fir_medkit", "name": "Med bag", "description": "Extract with 2 medkits found in raid (IFAK, Salewa, AFAK, ...).", "type": "FindInRaidCategory", "target": 2, "ticketReward": 1, "parent": "medkit" },
-  { "id": "d_extract_labyrinth", "name": "Leave The Labyrinth", "description": "Survive and extract from The Labyrinth.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "labyrinth" },
-  { "id": "d_extract_terminal", "name": "Leave Terminal", "description": "Survive and extract from Terminal.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "terminal" }
+  { "id": "d_fir_medkit", "name": "Med bag", "description": "Extract with 2 medkits found in raid (IFAK, Salewa, AFAK, ...).", "type": "FindInRaidCategory", "target": 2, "ticketReward": 1, "parent": "medkit" }
 ]
