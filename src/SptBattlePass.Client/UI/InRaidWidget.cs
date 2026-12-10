@@ -150,10 +150,10 @@ public sealed class InRaidWidget
             _ => shownX
         };
 
-        List<(string Section, BattlePassChallengeDto Challenge)> rows = BuildRows();
+        List<(string Section, BattlePassChallengeDto Challenge, bool Dim)> rows = BuildRows();
         int sections = 0;
         string seen = null;
-        foreach ((string section, BattlePassChallengeDto _) in rows)
+        foreach ((string section, BattlePassChallengeDto _, bool _) in rows)
         {
             if (section != seen)
             {
@@ -186,7 +186,7 @@ public sealed class InRaidWidget
 
         float rowY = y + 38f * scale;
         string lastSection = null;
-        foreach ((string section, BattlePassChallengeDto challenge) in rows)
+        foreach ((string section, BattlePassChallengeDto challenge, bool dim) in rows)
         {
             if (section != lastSection)
             {
@@ -197,38 +197,62 @@ public sealed class InRaidWidget
                 rowY += 16f * scale;
             }
 
-            DrawRow(x, rowY, width, scale, challenge);
+            DrawRow(x, rowY, width, scale, challenge, dim);
             rowY += 30f * scale;
         }
     }
 
-    private void DrawRow(float x, float y, float width, float scale, BattlePassChallengeDto challenge)
+    private void DrawRow(float x, float y, float width, float scale, BattlePassChallengeDto challenge, bool dim)
     {
-        int live = Mathf.Min(challenge.Target, challenge.Progress + RaidProgress.DeltaFor(challenge));
+        int live = Mathf.Min(challenge.Target, challenge.Progress + (dim ? 0 : RaidProgress.DeltaFor(challenge)));
         bool complete = challenge.Target > 0 && live >= challenge.Target;
         float fraction = challenge.Target <= 0 ? 0f : Mathf.Clamp01(live / (float)challenge.Target);
         string name = challenge.Name ?? "";
-        if (name.Length > 34)
+        if (name.Length > 28)
         {
-            name = name.Substring(0, 33) + "…";
+            name = name.Substring(0, 27) + "…";
         }
 
-        GUI.contentColor = complete
-            ? new Color(0.45f, 0.85f, 0.5f)
-            : BattlePassSettings.IsPinned(challenge)
-                ? new Color(0.95f, 0.82f, 0.4f)
-                : new Color(0.88f, 0.88f, 0.88f);
+        if (dim)
+        {
+            GUI.contentColor = new Color(0.55f, 0.55f, 0.55f, 0.85f);
+        }
+        else if (complete)
+        {
+            GUI.contentColor = new Color(0.45f, 0.85f, 0.5f);
+        }
+        else if (BattlePassSettings.IsPinned(challenge))
+        {
+            GUI.contentColor = new Color(0.95f, 0.82f, 0.4f);
+        }
+        else
+        {
+            GUI.contentColor = new Color(0.92f, 0.92f, 0.92f);
+        }
+
         string label = BattlePassSettings.IsPinned(challenge) ? "★ " + name : name;
-        GUI.Label(new Rect(x + 12f * scale, y, width - 86f * scale, 18f * scale), label, _row);
-        GUI.contentColor = complete ? new Color(0.45f, 0.85f, 0.5f) : new Color(0.95f, 0.75f, 0.28f);
-        GUI.Label(new Rect(x + width - 70f * scale, y, 58f * scale, 18f * scale), $"{live}/{challenge.Target}", _count);
+        GUI.Label(new Rect(x + 12f * scale, y, width - 118f * scale, 18f * scale), label, _row);
+        GUI.contentColor = dim
+            ? new Color(0.5f, 0.5f, 0.5f, 0.9f)
+            : complete
+                ? new Color(0.45f, 0.85f, 0.5f)
+                : new Color(0.95f, 0.75f, 0.28f);
+        string count = dim ? "OTHER MAP" : $"{live}/{challenge.Target}";
+        GUI.Label(new Rect(x + width - 108f * scale, y, 96f * scale, 18f * scale), count, _count);
         GUI.contentColor = Color.white;
 
         var bar = new Rect(x + 12f * scale, y + 20f * scale, width - 24f * scale, 4f * scale);
         GUI.DrawTexture(bar, _barBg);
         if (fraction > 0f)
         {
+            Color previous = GUI.color;
+            if (dim)
+            {
+                GUI.color = new Color(1f, 1f, 1f, 0.35f);
+            }
+
             GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * fraction, bar.height), complete ? _barDone : _barFill);
+            GUI.color = previous;
         }
     }
 
@@ -237,13 +261,13 @@ public sealed class InRaidWidget
         return BuildRows().Count > 0;
     }
 
-    private List<(string Section, BattlePassChallengeDto Challenge)> BuildRows()
+    private List<(string Section, BattlePassChallengeDto Challenge, bool Dim)> BuildRows()
     {
-        var rows = new List<(string, BattlePassChallengeDto)>();
+        var rows = new List<(string, BattlePassChallengeDto, bool)>();
         BattlePassChallengeDto pinned = FindPinned();
         if (pinned != null)
         {
-            rows.Add(("PINNED", pinned));
+            rows.Add(("PINNED", pinned, RaidProgress.WrongMap(pinned)));
         }
 
         AddGroup(rows, "DAILY", _status?.Challenges?.Daily, pinned);
@@ -278,7 +302,7 @@ public sealed class InRaidWidget
     }
 
     private static void AddGroup(
-        List<(string Section, BattlePassChallengeDto Challenge)> rows,
+        List<(string Section, BattlePassChallengeDto Challenge, bool Dim)> rows,
         string section,
         List<BattlePassChallengeDto> challenges,
         BattlePassChallengeDto pinned)
@@ -288,6 +312,7 @@ public sealed class InRaidWidget
             return;
         }
 
+        var dimmed = new List<BattlePassChallengeDto>();
         foreach (BattlePassChallengeDto challenge in challenges)
         {
             if (pinned != null && BattlePassSettings.ChallengeId(challenge) == BattlePassSettings.ChallengeId(pinned))
@@ -295,10 +320,24 @@ public sealed class InRaidWidget
                 continue;
             }
 
+            if (RaidProgress.IsAccountChallenge(challenge))
+            {
+                continue;
+            }
+
             if (RaidProgress.CanProgress(challenge) || LiveCompleteThisRaid(challenge))
             {
-                rows.Add((section, challenge));
+                rows.Add((section, challenge, false));
             }
+            else if (!challenge.Completed && RaidProgress.WrongMap(challenge))
+            {
+                dimmed.Add(challenge);
+            }
+        }
+
+        foreach (BattlePassChallengeDto challenge in dimmed)
+        {
+            rows.Add((section, challenge, true));
         }
     }
 
@@ -315,7 +354,7 @@ public sealed class InRaidWidget
 
     private IEnumerable<BattlePassChallengeDto> VisibleChallenges()
     {
-        foreach ((string _, BattlePassChallengeDto challenge) in BuildRows())
+        foreach ((string _, BattlePassChallengeDto challenge, bool _) in BuildRows())
         {
             yield return challenge;
         }

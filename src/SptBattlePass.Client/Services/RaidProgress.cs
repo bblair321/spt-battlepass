@@ -251,6 +251,34 @@ public static class RaidProgress
         };
     }
 
+    public static bool IsAccountChallenge(BattlePassChallengeDto challenge)
+    {
+        return challenge != null
+            && (challenge.Type == "HideoutUpgrade"
+                || challenge.Type == "QuestComplete"
+                || challenge.Type == "TraderSold");
+    }
+
+    public static bool WrongMap(BattlePassChallengeDto challenge)
+    {
+        if (!Active || challenge == null || string.IsNullOrWhiteSpace(challenge.Map))
+        {
+            return false;
+        }
+
+        switch (challenge.Type)
+        {
+            case "ExtractMap":
+            case "ExtractNamed":
+            case "KillScavsMap":
+            case "KillPmcsMap":
+            case "HeadshotsMap":
+                return !LocationMatches(Location, challenge.Map);
+            default:
+                return false;
+        }
+    }
+
     public static bool LocationMatches(string raidLocation, string requiredMap)
     {
         if (string.IsNullOrWhiteSpace(requiredMap))
