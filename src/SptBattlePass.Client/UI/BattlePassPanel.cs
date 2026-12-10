@@ -437,7 +437,11 @@ public sealed class BattlePassPanel
         int level = Math.Max(0, status.TrackLevel);
         GUILayout.BeginVertical(_cardStyle);
         GUILayout.Label(max > 0 ? $"LEVEL {level} / {max}" : "LEVEL 0", _header);
-        if (status.TrackXpForLevel > 0)
+        if (max > 0 && level >= max && status.TrackXpForLevel > 0)
+        {
+            GUILayout.Label($"Next cache  {status.TrackXpIntoLevel} / {status.TrackXpForLevel}  ·  {status.TrackXp} pass XP", _small);
+        }
+        else if (status.TrackXpForLevel > 0)
         {
             GUILayout.Label($"{status.TrackXpIntoLevel} / {status.TrackXpForLevel} pass XP  ·  {status.TrackXp} total", _small);
         }

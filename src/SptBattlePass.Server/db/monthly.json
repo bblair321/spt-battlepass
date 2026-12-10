@@ -47,5 +47,8 @@
   { "id": "m_handover_salewa", "name": "Trauma month", "description": "Turn in 3 Salewas from stash.", "type": "HandOver", "target": 3, "ticketReward": 10, "tpl": "544fb45d4bdc2dee738b4568" },
   { "id": "m_handover_tape", "name": "Tape month", "description": "Turn in 8 insulating tape from stash.", "type": "HandOver", "target": 8, "ticketReward": 10, "tpl": "5734795124597738002c6176" },
   { "id": "m_kill_reshala", "name": "Dorm boss", "description": "Kill Reshala this month.", "type": "KillBoss", "target": 1, "ticketReward": 10, "boss": "bully" },
-  { "id": "m_fir_meds", "name": "Field pharmacy", "description": "Extract with 8 medical items found in raid this month.", "type": "FindInRaidCategory", "target": 8, "ticketReward": 10, "parent": "meds" }
+  { "id": "m_fir_meds", "name": "Field pharmacy", "description": "Extract with 8 medical items found in raid this month.", "type": "FindInRaidCategory", "target": 8, "ticketReward": 10, "parent": "meds" },
+  { "id": "m_hideout_levels", "name": "Hideout month", "description": "Raise hideout areas by 3 levels after this challenge is rolled.", "type": "HideoutUpgrade", "target": 3, "ticketReward": 10 },
+  { "id": "m_quest_turnins", "name": "Quest month", "description": "Turn in 3 quests after this challenge is rolled.", "type": "QuestComplete", "target": 3, "ticketReward": 10 },
+  { "id": "m_trader_sales", "name": "Trader month", "description": "Sell 200,000 roubles to traders after this challenge is rolled.", "type": "TraderSold", "target": 200000, "ticketReward": 10 }
 ]

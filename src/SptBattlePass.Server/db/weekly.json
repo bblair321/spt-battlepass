@@ -54,5 +54,8 @@
   { "id": "w_handover_bandage", "name": "Gauze run", "description": "Turn in 8 aseptic bandages from stash.", "type": "HandOver", "target": 8, "ticketReward": 4, "tpl": "544fb25a4bdc2dfb738b4567" },
   { "id": "w_kill_tagilla", "name": "Hammer week", "description": "Kill Tagilla this week.", "type": "KillBoss", "target": 1, "ticketReward": 4, "boss": "tagilla" },
   { "id": "w_extract_zb1011", "name": "Bunker exit", "description": "Extract from Customs through ZB-1011 twice.", "type": "ExtractNamed", "target": 2, "ticketReward": 4, "extract": "ZB-1011", "map": "bigmap" },
-  { "id": "w_fir_electronics", "name": "Circuit haul", "description": "Extract with 4 electronics found in raid this week.", "type": "FindInRaidCategory", "target": 4, "ticketReward": 4, "parent": "electronics" }
+  { "id": "w_fir_electronics", "name": "Circuit haul", "description": "Extract with 4 electronics found in raid this week.", "type": "FindInRaidCategory", "target": 4, "ticketReward": 4, "parent": "electronics" },
+  { "id": "w_hideout_level", "name": "Hideout hour", "description": "Raise hideout areas by 1 level after this challenge is rolled.", "type": "HideoutUpgrade", "target": 1, "ticketReward": 4 },
+  { "id": "w_quest_turnin", "name": "Turn-in", "description": "Turn in 1 quest after this challenge is rolled.", "type": "QuestComplete", "target": 1, "ticketReward": 4 },
+  { "id": "w_trader_sales", "name": "Trader run", "description": "Sell 50,000 roubles to traders after this challenge is rolled.", "type": "TraderSold", "target": 50000, "ticketReward": 4 }
 ]

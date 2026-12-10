@@ -1,0 +1,14 @@
+[
+  { "id": "mid_m_ext_shore", "name": "Shoreline month", "description": "Extract from Shoreline 4 times.", "type": "ExtractMap", "target": 4, "ticketReward": 10, "map": "shoreline" },
+  { "id": "mid_m_ext_reserve", "name": "Reserve month", "description": "Extract from Reserve 3 times.", "type": "ExtractMap", "target": 3, "ticketReward": 10, "map": "rezervbase" },
+  { "id": "mid_m_ext_customs", "name": "Customs month", "description": "Extract from Customs 4 times.", "type": "ExtractMap", "target": 4, "ticketReward": 10, "map": "bigmap" },
+  { "id": "mid_m_pmc", "name": "Operator month", "description": "Kill 8 PMCs.", "type": "KillPmcs", "target": 8, "ticketReward": 10 },
+  { "id": "mid_m_pmc_shore", "name": "Resort campaign", "description": "Kill 5 PMCs on Shoreline.", "type": "KillPmcsMap", "target": 5, "ticketReward": 10, "map": "shoreline" },
+  { "id": "mid_m_reshala", "name": "Reshala", "description": "Kill Reshala.", "type": "KillBoss", "target": 1, "ticketReward": 10, "boss": "bully" },
+  { "id": "mid_m_meds", "name": "Field pharmacy", "description": "Extract with 8 medical items found in raid.", "type": "FindInRaidCategory", "target": 8, "ticketReward": 10, "parent": "meds" },
+  { "id": "mid_m_elec", "name": "Electronics month", "description": "Extract with 6 electronics found in raid.", "type": "FindInRaidCategory", "target": 6, "ticketReward": 10, "parent": "electronics" },
+  { "id": "mid_m_survive", "name": "Steady extracts", "description": "Survive 8 raids.", "type": "SurviveCount", "target": 8, "ticketReward": 10 },
+  { "id": "mid_m_hideout", "name": "Hideout month", "description": "Raise hideout areas by 2 levels after this challenge is rolled.", "type": "HideoutUpgrade", "target": 2, "ticketReward": 10 },
+  { "id": "mid_m_quest", "name": "Quest month", "description": "Turn in 4 quests after this challenge is rolled.", "type": "QuestComplete", "target": 4, "ticketReward": 10 },
+  { "id": "mid_m_trader", "name": "Trader month", "description": "Sell 1,000,000 roubles to traders after this challenge is rolled.", "type": "TraderSold", "target": 1000000, "ticketReward": 10 }
+]

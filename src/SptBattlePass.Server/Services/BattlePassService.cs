@@ -4,6 +4,7 @@ using SPTarkov.Server.Core.Extensions;
 using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Servers;
 using SPTarkov.Server.Core.Services.Modding;
@@ -101,7 +102,7 @@ public class BattlePassService(
         ApplyToBucket(state.Challenges.Monthly, tally);
         ClaimReadyRewards(state);
         TryGrantMonthlyBonus(state);
-        bool trackMailed = GrantTrackRewards(sessionId, state);
+        bool trackMailed = GrantTrackRewards(sessionId, state) || GrantOverflowCaches(sessionId, state);
 
         state.ProcessedRaidIds.Add(raidId);
         if (state.ProcessedRaidIds.Count > MaxTrackedRaidIds)
@@ -288,11 +289,12 @@ public class BattlePassService(
             AddSpent(state, cost);
             state.DailyRerolls++;
             state.Challenges.Daily = Roll(
-                catalog.Daily,
+                catalog.DailyFor(state.SeasonId),
                 "daily",
                 profileId,
                 state.DailyKey,
                 SeasonClock.DailyExpiryIso(now),
+                sessionId,
                 "|r" + state.DailyRerolls);
         }
         else if (kind == "weekly")
@@ -314,11 +316,12 @@ public class BattlePassService(
             AddSpent(state, cost);
             state.WeeklyRerolls++;
             state.Challenges.Weekly = Roll(
-                catalog.Weekly,
+                catalog.WeeklyFor(state.SeasonId),
                 "weekly",
                 profileId,
                 state.WeeklyKey,
                 SeasonClock.WeeklyExpiryIso(now),
+                sessionId,
                 "|r" + state.WeeklyRerolls);
         }
         else
@@ -560,34 +563,14 @@ public class BattlePassService(
             state.TrackXp = 0;
             state.TrackFreeClaimed = 0;
             state.TrackPremiumClaimed = 0;
+            state.TrackCachesClaimed = 0;
             state.MonthlyBonusClaimed = false;
             state.MonthlyKey = monthlyKey;
-            state.Challenges.Monthly = Roll(catalog.Monthly, "monthly", profileId, monthlyKey, SeasonClock.MonthlyExpiryIso(now));
+            state.Challenges.Monthly = Roll(catalog.MonthlyFor(monthlyKey), "monthly", profileId, monthlyKey, SeasonClock.MonthlyExpiryIso(now), sessionId);
             state.Shop = CloneShop(monthlyKey);
             state.CatalogVersion = catalog.Config.CatalogVersion;
             changed = true;
             logger.Info($"[BattlePass] monthly rollover {profileId} {previousSeason} -> {monthlyKey} leftover={leftover} crate={mailedCrate}");
-        }
-
-        if (state.WeeklyKey != weeklyKey)
-        {
-            state.WeeklyKey = weeklyKey;
-            state.WeeklyRerolls = 0;
-            state.Challenges.Weekly = Roll(catalog.Weekly, "weekly", profileId, weeklyKey, SeasonClock.WeeklyExpiryIso(now));
-            changed = true;
-        }
-
-        if (state.DailyKey != dailyKey)
-        {
-            state.DailyKey = dailyKey;
-            state.DailyRerolls = 0;
-            state.Challenges.Daily = Roll(catalog.Daily, "daily", profileId, dailyKey, SeasonClock.DailyExpiryIso(now));
-            changed = true;
-        }
-
-        if (SyncShopFromCatalog(state))
-        {
-            changed = true;
         }
 
         if (string.IsNullOrEmpty(state.SeasonId))
@@ -596,22 +579,69 @@ public class BattlePassService(
             changed = true;
         }
 
-        if (ReplaceUnplayable(state.Challenges.Daily, catalog.Daily, "daily", profileId, state.DailyKey, SeasonClock.DailyExpiryIso(now)))
+        if (state.WeeklyKey != weeklyKey)
+        {
+            state.WeeklyKey = weeklyKey;
+            state.WeeklyRerolls = 0;
+            state.Challenges.Weekly = Roll(catalog.WeeklyFor(state.SeasonId), "weekly", profileId, weeklyKey, SeasonClock.WeeklyExpiryIso(now), sessionId);
+            changed = true;
+        }
+
+        if (state.DailyKey != dailyKey)
+        {
+            state.DailyKey = dailyKey;
+            state.DailyRerolls = 0;
+            state.Challenges.Daily = Roll(catalog.DailyFor(state.SeasonId), "daily", profileId, dailyKey, SeasonClock.DailyExpiryIso(now), sessionId);
+            changed = true;
+        }
+
+        if (SyncShopFromCatalog(state))
         {
             changed = true;
         }
 
-        if (ReplaceUnplayable(state.Challenges.Weekly, catalog.Weekly, "weekly", profileId, state.WeeklyKey, SeasonClock.WeeklyExpiryIso(now)))
+        string themeSeason = state.SeasonId;
+        if (ReplaceUnplayable(state.Challenges.Daily, catalog.DailyFor(themeSeason), "daily", profileId, state.DailyKey, SeasonClock.DailyExpiryIso(now), sessionId))
         {
             changed = true;
         }
 
-        if (ReplaceUnplayable(state.Challenges.Monthly, catalog.Monthly, "monthly", profileId, state.MonthlyKey, SeasonClock.MonthlyExpiryIso(now)))
+        if (ReplaceUnplayable(state.Challenges.Weekly, catalog.WeeklyFor(themeSeason), "weekly", profileId, state.WeeklyKey, SeasonClock.WeeklyExpiryIso(now), sessionId))
         {
             changed = true;
         }
 
-        return new RolloverResult { Changed = changed, MailedCrate = mailedCrate };
+        if (ReplaceUnplayable(state.Challenges.Monthly, catalog.MonthlyFor(themeSeason), "monthly", profileId, state.MonthlyKey, SeasonClock.MonthlyExpiryIso(now), sessionId))
+        {
+            changed = true;
+        }
+
+        if (ApplyAccountProgress(state, sessionId))
+        {
+            changed = true;
+        }
+
+        int ticketsBefore = state.Tickets;
+        int xpBefore = state.TrackXp;
+        int cachesBefore = state.TrackCachesClaimed;
+        int freeBefore = state.TrackFreeClaimed;
+        int premiumBefore = state.TrackPremiumClaimed;
+        bool bonusBefore = state.MonthlyBonusClaimed;
+        ClaimReadyRewards(state);
+        TryGrantMonthlyBonus(state);
+        bool mailedRewards = GrantTrackRewards(sessionId, state);
+        bool mailedCache = GrantOverflowCaches(sessionId, state);
+        if (state.Tickets != ticketsBefore
+            || state.TrackXp != xpBefore
+            || state.TrackCachesClaimed != cachesBefore
+            || state.TrackFreeClaimed != freeBefore
+            || state.TrackPremiumClaimed != premiumBefore
+            || state.MonthlyBonusClaimed != bonusBefore)
+        {
+            changed = true;
+        }
+
+        return new RolloverResult { Changed = changed, MailedCrate = mailedCrate || mailedRewards || mailedCache };
     }
 
     private bool SendConsolationCrate(MongoId sessionId, int leftoverTickets, string previousSeason)
@@ -758,11 +788,14 @@ public class BattlePassService(
         string profileId,
         string periodKey,
         string expiresAt,
+        MongoId sessionId,
         string seedSuffix = "")
     {
         int count = Math.Clamp(catalog.Config.ChallengesPerBucket, 1, 6);
         var picked = PickMixed(PlayablePool(pool), count, profileId + "|" + periodKey + seedSuffix);
-        return picked.Select(template => ToChallenge(template, category, periodKey, expiresAt, seedSuffix)).ToList();
+        var rolled = picked.Select(template => ToChallenge(template, category, periodKey, expiresAt, seedSuffix)).ToList();
+        StampBaselines(rolled, sessionId);
+        return rolled;
     }
 
     private List<ChallengeTemplate> PlayablePool(IReadOnlyList<ChallengeTemplate> pool)
@@ -778,7 +811,8 @@ public class BattlePassService(
         string category,
         string profileId,
         string periodKey,
-        string expiresAt)
+        string expiresAt,
+        MongoId sessionId)
     {
         if (challenges == null || challenges.Count == 0 || !PlayableMaps.HasLocations(locationTable))
         {
@@ -821,6 +855,7 @@ public class BattlePassService(
             used.Add(replacement.Id);
             string expires = string.IsNullOrEmpty(current.ExpiresAt) ? expiresAt : current.ExpiresAt;
             challenges[i] = ToChallenge(replacement, category, periodKey, expires, "|fix:" + oldId);
+            StampBaselines([challenges[i]], sessionId);
             logger.Info($"[BattlePass] replaced unplayable {oldId} map={current.Map} with {replacement.Id}");
             changed = true;
         }
@@ -887,16 +922,32 @@ public class BattlePassService(
         int take = Math.Min(count, list.Count);
         var picked = new List<ChallengeTemplate>(take);
         var used = new HashSet<string>(StringComparer.Ordinal);
+        bool reserveAccount = take > 1 && list.Exists(template => MixFamily(template.Type) == "account");
+        int raidSlots = reserveAccount ? take - 1 : take;
         foreach (ChallengeTemplate template in list)
         {
-            if (picked.Count >= take)
+            if (picked.Count >= raidSlots)
             {
                 break;
+            }
+
+            if (MixFamily(template.Type) == "account")
+            {
+                continue;
             }
 
             if (used.Add(MixFamily(template.Type)))
             {
                 picked.Add(template);
+            }
+        }
+
+        if (reserveAccount && picked.Count < take)
+        {
+            ChallengeTemplate? account = list.Find(template => MixFamily(template.Type) == "account");
+            if (account != null)
+            {
+                picked.Add(account);
             }
         }
 
@@ -907,7 +958,7 @@ public class BattlePassService(
                 break;
             }
 
-            if (picked.Exists(item => item.Id == template.Id))
+            if (picked.Exists(item => item.Id == template.Id) || MixFamily(template.Type) == "account")
             {
                 continue;
             }
@@ -930,6 +981,7 @@ public class BattlePassService(
             "Survive" or "SurviveCount" or "SurvivePmc" or "SurviveScav" or "SurviveNight" or "SurviveDay" => "survive",
             "ExtractMap" or "ExtractNamed" => "extract",
             "FindInRaid" or "FindInRaidCategory" or "HandOver" => "loot",
+            "HideoutUpgrade" or "QuestComplete" or "TraderSold" => "account",
             _ => string.IsNullOrEmpty(type) ? "other" : type
         };
     }
@@ -1752,8 +1804,191 @@ public class BattlePassService(
             }
         }
 
+        int cacheXp = Math.Max(0, catalog.Config.TrackCacheXp);
+        if (level >= max && max > 0 && cacheXp > 0)
+        {
+            return new TrackProgress(level, remaining % cacheXp, cacheXp, max);
+        }
+
         return new TrackProgress(level, 0, 0, max);
     }
+
+    private bool GrantOverflowCaches(MongoId sessionId, BattlePassProfileState state)
+    {
+        int cacheXp = Math.Max(0, catalog.Config.TrackCacheXp);
+        if (cacheXp <= 0)
+        {
+            return false;
+        }
+
+        int overflow = OverflowAfterTrack(state);
+        int pending = (overflow / cacheXp) - Math.Max(0, state.TrackCachesClaimed);
+        if (pending <= 0)
+        {
+            return false;
+        }
+
+        List<(string Tpl, int Count, bool Preset)> contents = catalog.CacheFor(state.SeasonId)
+            .Where(item => !string.IsNullOrWhiteSpace(item.Tpl))
+            .Select(item => (item.Tpl, Math.Max(1, item.Count), item.Preset))
+            .ToList();
+        if (contents.Count == 0)
+        {
+            return false;
+        }
+
+        int send = Math.Min(pending, 4);
+        bool mailed = false;
+        for (int i = 0; i < send; i++)
+        {
+            int number = state.TrackCachesClaimed + 1;
+            if (!shopDelivery.DeliverMail(
+                    sessionId,
+                    $"Battle Pass cache {number}. Extra pass XP after the track mailed this kit. Collect it from Messages.",
+                    contents))
+            {
+                break;
+            }
+
+            state.TrackCachesClaimed = number;
+            mailed = true;
+        }
+
+        return mailed;
+    }
+
+    private int OverflowAfterTrack(BattlePassProfileState state)
+    {
+        int remaining = Math.Max(0, state.TrackXp);
+        foreach (TrackTier tier in TrackFor(state))
+        {
+            int gap = Math.Max(1, tier.Xp);
+            if (remaining < gap)
+            {
+                return 0;
+            }
+
+            remaining -= gap;
+        }
+
+        return remaining;
+    }
+
+    private void StampBaselines(IEnumerable<BattlePassChallenge> challenges, MongoId sessionId)
+    {
+        AccountSnapshot? snapshot = null;
+        foreach (BattlePassChallenge challenge in challenges)
+        {
+            if (challenge == null || !IsAccountChallenge(challenge.Type))
+            {
+                continue;
+            }
+
+            snapshot ??= ReadAccount(sessionId);
+            challenge.Baseline = BaselineFor(challenge.Type, snapshot.Value);
+        }
+    }
+
+    private bool ApplyAccountProgress(BattlePassProfileState state, MongoId sessionId)
+    {
+        if (!AllChallenges(state).Any(challenge => challenge != null && !challenge.Completed && IsAccountChallenge(challenge.Type)))
+        {
+            return false;
+        }
+
+        AccountSnapshot snapshot = ReadAccount(sessionId);
+        bool changed = false;
+        foreach (BattlePassChallenge challenge in AllChallenges(state))
+        {
+            if (challenge == null || challenge.Completed || !IsAccountChallenge(challenge.Type))
+            {
+                continue;
+            }
+
+            int next = Math.Min(challenge.Target, Math.Max(0, BaselineFor(challenge.Type, snapshot) - challenge.Baseline));
+            bool complete = next >= challenge.Target;
+            if (challenge.Progress == next && challenge.Completed == complete)
+            {
+                continue;
+            }
+
+            challenge.Progress = next;
+            challenge.Completed = complete;
+            challenge.State = ResolveState(challenge);
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    private AccountSnapshot ReadAccount(MongoId sessionId)
+    {
+        var pmc = profileHelper.GetPmcProfile(sessionId);
+        if (pmc == null)
+        {
+            return default;
+        }
+
+        int hideout = 0;
+        if (pmc.Hideout?.Areas != null)
+        {
+            foreach (var area in pmc.Hideout.Areas)
+            {
+                if (area != null)
+                {
+                    hideout += Math.Max(0, area.Level ?? 0);
+                }
+            }
+        }
+
+        int quests = 0;
+        if (pmc.Quests != null)
+        {
+            foreach (var quest in pmc.Quests)
+            {
+                if (quest != null && quest.Status == QuestStatusEnum.Success)
+                {
+                    quests++;
+                }
+            }
+        }
+
+        long sales = 0;
+        if (pmc.TradersInfo != null)
+        {
+            foreach (var info in pmc.TradersInfo.Values)
+            {
+                if (info == null)
+                {
+                    continue;
+                }
+
+                sales += Convert.ToInt64(info.SalesSum);
+            }
+        }
+
+        return new AccountSnapshot(hideout, quests, sales);
+    }
+
+    private static int BaselineFor(string type, AccountSnapshot snapshot)
+    {
+        long value = type switch
+        {
+            "HideoutUpgrade" => snapshot.HideoutLevels,
+            "QuestComplete" => snapshot.QuestsTurnedIn,
+            "TraderSold" => snapshot.TraderSales,
+            _ => 0
+        };
+
+        return (int)Math.Clamp(value, 0, int.MaxValue);
+    }
+
+    private static bool IsAccountChallenge(string? type)
+    {
+        return type is "HideoutUpgrade" or "QuestComplete" or "TraderSold";
+    }
+
+    private readonly record struct AccountSnapshot(int HideoutLevels, int QuestsTurnedIn, long TraderSales);
 
     private readonly record struct TrackProgress(int Level, int Into, int Needed, int Max);
 

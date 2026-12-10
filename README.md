@@ -17,7 +17,7 @@ Fika: put the **server** mod on the host and the **client** plugin on every play
 ## Loop
 
 - 3 dailies, 3 weeklies, 3 monthlies rolled per period (UTC day / ISO week / calendar month).
-- Completing challenges also fills a **10-level track**. Each UTC month can load a different **season theme** (early / mid / late wipe kits). Free rewards always pay; premium rewards unlock after a **750,000 ₽** stash purchase (once per month). A full month of challenges now grants enough pass XP to finish the track.
+- Completing challenges also fills a **10-level track**. Each UTC month can load a different **season theme** (early / mid / late wipe kits). Free rewards always pay; premium rewards unlock after a **750,000 ₽** stash purchase (once per month). A full month of challenges now grants enough pass XP to finish the track. Pass XP after level 10 mails a season cache every 200 XP.
 - Tickets live on the profile, not in stash.
 - Buy sends items to **Messages → SYSTEM**. Collect them into stash from there.
 - Unspent tickets at month rollover convert to a leftover crate mailed to SYSTEM. More leftover tickets unlock a better crate (consolation kit → supply crate → stash crate → season cache). The Season tab previews what your current tickets would convert to if the month ended now.
@@ -65,9 +65,9 @@ Edit JSON under `db/` (copied next to the server DLL):
 
 - `daily.json` / `weekly.json` / `monthly.json` — challenge pools
 - `shop.json` / `crate.json` — default exchange and season-end crate. Set `"preset": true` on a weapon tpl to mail the **default assembled build**, not a stripped receiver. Crate rows can set `"minTickets"` so that item only appears when leftover tickets reach that band.
-- `db/themes/<id>/` — optional monthly kits (`shop.json`, `track.json`, `crate.json`, `theme.json`). `config.json` `seasonThemes` maps `yyyy-MM` to a theme id (`2026-11` → `mid-wipe`). A month with no mapping cycles early-wipe, mid-wipe, and late-wipe by calendar month. The root files are used only when those themes are missing.
-- `track.json` — 10-level free/premium rewards. `"xp"` is the pass XP needed for that level. A reward is `"tickets": N` and/or an item `{ "name", "tpl", "count", "preset?" }`.
-- `config.json` — `debugGrants`, `grantAmount`, `catalogVersion`, reroll costs/limits, challenges per set, monthly bonus, XP per completed daily/weekly/monthly (`xpDaily` / `xpWeekly` / `xpMonthly`) plus `xpMonthlyBonus` when every monthly is done. Pass-track XP is `trackXpDaily` (10) / `trackXpWeekly` / `trackXpMonthly` / `trackXpMonthlyBonus`. Premium costs `premiumCostRoubles` (stash roubles). Set any XP field to `0` to disable it. Bump `catalogVersion` when you change the shop so live profiles restock instead of merging old offers. The server logs unknown item tpls on load.
+- `db/themes/<id>/` — optional monthly kits (`shop.json`, `track.json`, `crate.json`, `theme.json`, plus `daily.json` / `weekly.json` / `monthly.json` and `cache.json`). `config.json` `seasonThemes` maps `yyyy-MM` to a theme id (`2026-11` → `mid-wipe`). A month with no mapping cycles early-wipe, mid-wipe, and late-wipe by calendar month. A theme with no challenge file uses the root pool. `cache.json` is the kit mailed for extra pass XP after level 10.
+- `track.json` — 10-level free/premium rewards. `"xp"` is the pass XP needed for that level. A reward is `"tickets": N` and/or an item `{ "name", "tpl", "count", "preset?" }`. The ladder stays at 10 levels. Further pass XP fills the next cache (`trackCacheXp`, default 200).
+- `config.json` — `debugGrants`, `grantAmount`, `catalogVersion`, reroll costs/limits, challenges per set, monthly bonus, XP per completed daily/weekly/monthly (`xpDaily` / `xpWeekly` / `xpMonthly`) plus `xpMonthlyBonus` when every monthly is done. Pass-track XP is `trackXpDaily` (10) / `trackXpWeekly` / `trackXpMonthly` / `trackXpMonthlyBonus`. `trackCacheXp` is the overflow XP that mails one cache. Premium costs `premiumCostRoubles` (stash roubles). Set any XP field to `0` to disable it. Bump `catalogVersion` when you change the shop so live profiles restock instead of merging old offers. The server logs unknown item tpls on load.
 
 Completing a challenge grants **PMC XP** immediately at raid end (not mail). In-raid toasts preview that XP; the raid-results card shows the confirmed amount. Vanilla Tarkov UI sounds play on panel open/close, buys, rerolls, toasts, and raid feedback.
 
@@ -76,7 +76,8 @@ Daily reroll costs **1 ticket** (3 max per day). Weekly reroll costs **2** (1 ma
 ## Notes
 
 - Ticket edits in `user/profileData/<id>/com.bblai.battlepass.json` need a **server restart** (profile data is cached). Prefer the GRANT button.
-- New challenge rows appear on the next daily / weekly / monthly reset, not mid-period. Each rolled set prefers mixed types (kill / extract / loot) so you do not get three scav hunts. Weapon-class challenges (`KillWeapon`, `KillScavsWeapon`, `KillPmcsWeapon`, `HeadshotWeapon`) use Tarkov `WeapClass` values like `pistol`, `smg`, `shotgun`, `assaultRifle`, `assaultCarbine`, `sniperRifle`.
+- New challenge rows appear on the next daily / weekly / monthly reset, or when you reroll that set. A set already rolled keeps its pool until then. Each rolled set prefers mixed types (kill / extract / loot). Weekly and monthly sets can also include one account objective. Weapon-class challenges (`KillWeapon`, `KillScavsWeapon`, `KillPmcsWeapon`, `HeadshotWeapon`) use Tarkov `WeapClass` values like `pistol`, `smg`, `shotgun`, `assaultRifle`, `assaultCarbine`, `sniperRifle`.
+- `HideoutUpgrade`, `QuestComplete`, and `TraderSold` measure hideout levels, quests turned in, and roubles sold to traders. Progress starts when the challenge is rolled, and it updates when the pass is opened or a raid is reported. These do not appear on dailies.
 - `KillMelee` / `KillGrenade` count lethal melee and grenade/explosion kills.
 - `SurviveNight` / `SurviveDay` use the raid's time of day. Any challenge can also set `"timeOfDay": "night"` or `"day"`.
 - `FindInRaid` counts FIR items of `"tpl"` you extract with (you keep them). `FindInRaidCategory` counts FIR items under a parent (`"parent": "medkit"` / `electronics` / `barter` / `meds` / `drugs` / `building` / `info`, or a raw parent tpl). `HandOver` is a **TURN IN** on the challenge card and removes items from stash.

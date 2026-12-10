@@ -1,0 +1,15 @@
+[
+  { "id": "late_m_ext_labs", "name": "Labs month", "description": "Extract from The Lab 3 times.", "type": "ExtractMap", "target": 3, "ticketReward": 10, "map": "laboratory" },
+  { "id": "late_m_ext_light", "name": "Lighthouse month", "description": "Extract from Lighthouse 3 times.", "type": "ExtractMap", "target": 3, "ticketReward": 10, "map": "lighthouse" },
+  { "id": "late_m_ext_streets", "name": "Streets month", "description": "Extract from Streets of Tarkov 4 times.", "type": "ExtractMap", "target": 4, "ticketReward": 10, "map": "tarkovstreets" },
+  { "id": "late_m_pmc", "name": "Operator month", "description": "Kill 12 PMCs.", "type": "KillPmcs", "target": 12, "ticketReward": 10 },
+  { "id": "late_m_pmc_streets", "name": "Street campaign", "description": "Kill 6 PMCs on Streets of Tarkov.", "type": "KillPmcsMap", "target": 6, "ticketReward": 10, "map": "tarkovstreets" },
+  { "id": "late_m_bosses", "name": "Boss month", "description": "Kill 3 bosses.", "type": "KillBosses", "target": 3, "ticketReward": 10 },
+  { "id": "late_m_killa", "name": "Killa", "description": "Kill Killa.", "type": "KillBoss", "target": 1, "ticketReward": 10, "boss": "killa" },
+  { "id": "late_m_ledx", "name": "LEDX", "description": "Extract with a LEDX found in raid.", "type": "FindInRaid", "target": 1, "ticketReward": 10, "tpl": "5c0530ee86f774697952d952" },
+  { "id": "late_m_intel", "name": "Intel", "description": "Extract with an intelligence folder found in raid.", "type": "FindInRaid", "target": 1, "ticketReward": 10, "tpl": "5c12613b86f7743bbe2c3f76" },
+  { "id": "late_m_survive", "name": "Steady extracts", "description": "Survive 10 raids.", "type": "SurviveCount", "target": 10, "ticketReward": 10 },
+  { "id": "late_m_hideout", "name": "Hideout month", "description": "Raise hideout areas by 2 levels after this challenge is rolled.", "type": "HideoutUpgrade", "target": 2, "ticketReward": 10 },
+  { "id": "late_m_quest", "name": "Quest month", "description": "Turn in 5 quests after this challenge is rolled.", "type": "QuestComplete", "target": 5, "ticketReward": 10 },
+  { "id": "late_m_trader", "name": "Trader month", "description": "Sell 2,000,000 roubles to traders after this challenge is rolled.", "type": "TraderSold", "target": 2000000, "ticketReward": 10 }
+]

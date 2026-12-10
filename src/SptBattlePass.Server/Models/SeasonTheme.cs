@@ -20,6 +20,25 @@ public sealed class SeasonPack
     public IReadOnlyList<BattlePassShopOffer> Shop { get; set; } = [];
     public IReadOnlyList<CrateOffer> Crate { get; set; } = [];
     public IReadOnlyList<TrackTier> Track { get; set; } = [];
+    public IReadOnlyList<ChallengeTemplate> Daily { get; set; } = [];
+    public IReadOnlyList<ChallengeTemplate> Weekly { get; set; } = [];
+    public IReadOnlyList<ChallengeTemplate> Monthly { get; set; } = [];
+    public IReadOnlyList<CacheItem> Cache { get; set; } = [];
+}
+
+public sealed class CacheItem
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("tpl")]
+    public string Tpl { get; set; } = "";
+
+    [JsonPropertyName("count")]
+    public int Count { get; set; } = 1;
+
+    [JsonPropertyName("preset")]
+    public bool Preset { get; set; }
 }
 
 public sealed class CratePreview

@@ -1,0 +1,18 @@
+[
+  { "id": "mid_d_scav_shore", "name": "Resort scavs", "description": "Kill 10 scavs on Shoreline.", "type": "KillScavsMap", "target": 10, "ticketReward": 1, "map": "shoreline" },
+  { "id": "mid_d_scav_customs", "name": "Dorm scavs", "description": "Kill 10 scavs on Customs.", "type": "KillScavsMap", "target": 10, "ticketReward": 1, "map": "bigmap" },
+  { "id": "mid_d_scav_woods", "name": "Woods scavs", "description": "Kill 8 scavs on Woods.", "type": "KillScavsMap", "target": 8, "ticketReward": 1, "map": "woods" },
+  { "id": "mid_d_scav_reserve", "name": "Reserve scavs", "description": "Kill 8 scavs on Reserve.", "type": "KillScavsMap", "target": 8, "ticketReward": 1, "map": "rezervbase" },
+  { "id": "mid_d_scav_inter", "name": "Mall scavs", "description": "Kill 8 scavs on Interchange.", "type": "KillScavsMap", "target": 8, "ticketReward": 1, "map": "interchange" },
+  { "id": "mid_d_ext_shore", "name": "Leave Shoreline", "description": "Extract from Shoreline.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "shoreline" },
+  { "id": "mid_d_ext_customs", "name": "Leave Customs", "description": "Extract from Customs.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "bigmap" },
+  { "id": "mid_d_ext_woods", "name": "Leave Woods", "description": "Extract from Woods.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "woods" },
+  { "id": "mid_d_ext_reserve", "name": "Leave Reserve", "description": "Extract from Reserve.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "rezervbase" },
+  { "id": "mid_d_pmc", "name": "Operator", "description": "Kill 2 PMCs.", "type": "KillPmcs", "target": 2, "ticketReward": 1 },
+  { "id": "mid_d_pmc_shore", "name": "Resort fight", "description": "Kill 1 PMC on Shoreline.", "type": "KillPmcsMap", "target": 1, "ticketReward": 1, "map": "shoreline" },
+  { "id": "mid_d_heads", "name": "Clean shots", "description": "Land 4 headshot kills.", "type": "Headshots", "target": 4, "ticketReward": 1 },
+  { "id": "mid_d_survive", "name": "Get out", "description": "Survive a raid.", "type": "Survive", "target": 1, "ticketReward": 1 },
+  { "id": "mid_d_rifle", "name": "Rifle work", "description": "Kill 6 scavs with an assault rifle.", "type": "KillScavsWeapon", "target": 6, "ticketReward": 1, "weapon": "assaultRifle" },
+  { "id": "mid_d_meds", "name": "Med pouch", "description": "Extract with 2 medical items found in raid.", "type": "FindInRaidCategory", "target": 2, "ticketReward": 1, "parent": "meds" },
+  { "id": "mid_d_elec", "name": "Loose circuits", "description": "Extract with 2 electronics found in raid.", "type": "FindInRaidCategory", "target": 2, "ticketReward": 1, "parent": "electronics" }
+]

@@ -1,0 +1,15 @@
+[
+  { "id": "late_w_ext_labs", "name": "Labs week", "description": "Extract from The Lab twice.", "type": "ExtractMap", "target": 2, "ticketReward": 4, "map": "laboratory" },
+  { "id": "late_w_ext_light", "name": "Lighthouse week", "description": "Extract from Lighthouse twice.", "type": "ExtractMap", "target": 2, "ticketReward": 4, "map": "lighthouse" },
+  { "id": "late_w_ext_streets", "name": "Streets week", "description": "Extract from Streets of Tarkov twice.", "type": "ExtractMap", "target": 2, "ticketReward": 4, "map": "tarkovstreets" },
+  { "id": "late_w_bosses", "name": "Boss week", "description": "Kill 1 boss.", "type": "KillBosses", "target": 1, "ticketReward": 4 },
+  { "id": "late_w_killa", "name": "Killa", "description": "Kill Killa.", "type": "KillBoss", "target": 1, "ticketReward": 4, "boss": "killa" },
+  { "id": "late_w_tagilla", "name": "Tagilla", "description": "Kill Tagilla.", "type": "KillBoss", "target": 1, "ticketReward": 4, "boss": "tagilla" },
+  { "id": "late_w_pmc", "name": "PMC week", "description": "Kill 5 PMCs.", "type": "KillPmcs", "target": 5, "ticketReward": 4 },
+  { "id": "late_w_meds", "name": "Med haul", "description": "Extract with 5 medical items found in raid.", "type": "FindInRaidCategory", "target": 5, "ticketReward": 4, "parent": "meds" },
+  { "id": "late_w_elec", "name": "Circuit week", "description": "Extract with 5 electronics found in raid.", "type": "FindInRaidCategory", "target": 5, "ticketReward": 4, "parent": "electronics" },
+  { "id": "late_w_rogues", "name": "Rogue week", "description": "Kill 6 rogues.", "type": "KillRogues", "target": 6, "ticketReward": 4 },
+  { "id": "late_w_hideout", "name": "Hideout push", "description": "Raise hideout areas by 1 level after this challenge is rolled.", "type": "HideoutUpgrade", "target": 1, "ticketReward": 4 },
+  { "id": "late_w_quest", "name": "Hand-in", "description": "Turn in 2 quests after this challenge is rolled.", "type": "QuestComplete", "target": 2, "ticketReward": 4 },
+  { "id": "late_w_trader", "name": "Sell week", "description": "Sell 500,000 roubles to traders after this challenge is rolled.", "type": "TraderSold", "target": 500000, "ticketReward": 4 }
+]

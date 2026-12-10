@@ -99,6 +99,46 @@ public class ChallengeCatalog
         return pack != null && pack.Track.Count > 0 ? pack.Track : Track;
     }
 
+    public IReadOnlyList<ChallengeTemplate> DailyFor(string? seasonId)
+    {
+        SeasonPack? pack = PackFor(seasonId);
+        return pack != null && pack.Daily.Count > 0 ? pack.Daily : Daily;
+    }
+
+    public IReadOnlyList<ChallengeTemplate> WeeklyFor(string? seasonId)
+    {
+        SeasonPack? pack = PackFor(seasonId);
+        return pack != null && pack.Weekly.Count > 0 ? pack.Weekly : Weekly;
+    }
+
+    public IReadOnlyList<ChallengeTemplate> MonthlyFor(string? seasonId)
+    {
+        SeasonPack? pack = PackFor(seasonId);
+        return pack != null && pack.Monthly.Count > 0 ? pack.Monthly : Monthly;
+    }
+
+    public IReadOnlyList<CacheItem> CacheFor(string? seasonId)
+    {
+        SeasonPack? pack = PackFor(seasonId);
+        if (pack != null && pack.Cache.Count > 0)
+        {
+            return pack.Cache;
+        }
+
+        return CrateFor(seasonId)
+            .Where(offer => offer.MinTickets <= 0 && !string.IsNullOrWhiteSpace(offer.Tpl))
+            .OrderBy(offer => offer.TicketValue)
+            .Take(4)
+            .Select(offer => new CacheItem
+            {
+                Name = offer.Name,
+                Tpl = offer.Tpl,
+                Count = Math.Max(1, offer.Count),
+                Preset = offer.Preset
+            })
+            .ToList();
+    }
+
     public IEnumerable<(string Source, string? Tpl)> AllItemTpls()
     {
         foreach (ChallengeTemplate challenge in Daily.Concat(Weekly).Concat(Monthly))
@@ -106,6 +146,25 @@ public class ChallengeCatalog
             if (!string.IsNullOrWhiteSpace(challenge.Tpl))
             {
                 yield return ($"challenge:{challenge.Id}", challenge.Tpl);
+            }
+        }
+
+        foreach (KeyValuePair<string, SeasonPack> entry in Themes)
+        {
+            foreach (ChallengeTemplate challenge in entry.Value.Daily.Concat(entry.Value.Weekly).Concat(entry.Value.Monthly))
+            {
+                if (!string.IsNullOrWhiteSpace(challenge.Tpl))
+                {
+                    yield return ($"{entry.Key}/challenge:{challenge.Id}", challenge.Tpl);
+                }
+            }
+
+            foreach (CacheItem item in entry.Value.Cache)
+            {
+                if (!string.IsNullOrWhiteSpace(item.Tpl))
+                {
+                    yield return ($"{entry.Key}/cache/{item.Name}", item.Tpl);
+                }
             }
         }
 
@@ -212,9 +271,14 @@ public class ChallengeCatalog
                 Theme = theme,
                 Shop = shop.Count > 0 ? shop : fallbackShop,
                 Crate = crate.Count > 0 ? crate : fallbackCrate,
-                Track = track.Count > 0 ? track : fallbackTrack
+                Track = track.Count > 0 ? track : fallbackTrack,
+                Daily = LoadOptionalList<ChallengeTemplate>(jsonUtil, Path.Combine(folder, "daily.json")),
+                Weekly = LoadOptionalList<ChallengeTemplate>(jsonUtil, Path.Combine(folder, "weekly.json")),
+                Monthly = LoadOptionalList<ChallengeTemplate>(jsonUtil, Path.Combine(folder, "monthly.json")),
+                Cache = LoadOptionalList<CacheItem>(jsonUtil, Path.Combine(folder, "cache.json"))
             };
-            logger.Info($"[BattlePass] theme '{id}' shop={themes[id].Shop.Count} crate={themes[id].Crate.Count} track={themes[id].Track.Count}");
+            logger.Info(
+                $"[BattlePass] theme '{id}' shop={themes[id].Shop.Count} crate={themes[id].Crate.Count} track={themes[id].Track.Count} daily={themes[id].Daily.Count} weekly={themes[id].Weekly.Count} monthly={themes[id].Monthly.Count} cache={themes[id].Cache.Count}");
         }
 
         return themes;
@@ -268,6 +332,16 @@ public class ChallengeCatalog
         if (!File.Exists(path))
         {
             logger.Error($"[BattlePass] missing catalog file: {path}");
+            return [];
+        }
+
+        return jsonUtil.DeserializeFromFile<List<T>>(path) ?? [];
+    }
+
+    private static List<T> LoadOptionalList<T>(JsonUtil jsonUtil, string path)
+    {
+        if (!File.Exists(path))
+        {
             return [];
         }
 

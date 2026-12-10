@@ -1,0 +1,15 @@
+[
+  { "id": "mid_w_ext_shore", "name": "Shoreline week", "description": "Extract from Shoreline twice.", "type": "ExtractMap", "target": 2, "ticketReward": 4, "map": "shoreline" },
+  { "id": "mid_w_ext_reserve", "name": "Reserve week", "description": "Extract from Reserve twice.", "type": "ExtractMap", "target": 2, "ticketReward": 4, "map": "rezervbase" },
+  { "id": "mid_w_ext_customs", "name": "Customs week", "description": "Extract from Customs twice.", "type": "ExtractMap", "target": 2, "ticketReward": 4, "map": "bigmap" },
+  { "id": "mid_w_scav_shore", "name": "Resort clear", "description": "Kill 15 scavs on Shoreline.", "type": "KillScavsMap", "target": 15, "ticketReward": 4, "map": "shoreline" },
+  { "id": "mid_w_pmc", "name": "PMC week", "description": "Kill 4 PMCs.", "type": "KillPmcs", "target": 4, "ticketReward": 4 },
+  { "id": "mid_w_pmc_shore", "name": "Resort PMCs", "description": "Kill 3 PMCs on Shoreline.", "type": "KillPmcsMap", "target": 3, "ticketReward": 4, "map": "shoreline" },
+  { "id": "mid_w_meds", "name": "Med haul", "description": "Extract with 4 medical items found in raid.", "type": "FindInRaidCategory", "target": 4, "ticketReward": 4, "parent": "meds" },
+  { "id": "mid_w_elec", "name": "Circuit week", "description": "Extract with 4 electronics found in raid.", "type": "FindInRaidCategory", "target": 4, "ticketReward": 4, "parent": "electronics" },
+  { "id": "mid_w_reshala", "name": "Dorm boss", "description": "Kill Reshala.", "type": "KillBoss", "target": 1, "ticketReward": 4, "boss": "bully" },
+  { "id": "mid_w_survive", "name": "Three extracts", "description": "Survive 3 raids.", "type": "SurviveCount", "target": 3, "ticketReward": 4 },
+  { "id": "mid_w_hideout", "name": "Hideout push", "description": "Raise hideout areas by 1 level after this challenge is rolled.", "type": "HideoutUpgrade", "target": 1, "ticketReward": 4 },
+  { "id": "mid_w_quest", "name": "Hand-in", "description": "Turn in 1 quest after this challenge is rolled.", "type": "QuestComplete", "target": 1, "ticketReward": 4 },
+  { "id": "mid_w_trader", "name": "Sell week", "description": "Sell 250,000 roubles to traders after this challenge is rolled.", "type": "TraderSold", "target": 250000, "ticketReward": 4 }
+]

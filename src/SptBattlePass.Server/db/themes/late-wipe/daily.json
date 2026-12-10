@@ -1,0 +1,18 @@
+[
+  { "id": "late_d_ext_labs", "name": "Leave Labs", "description": "Extract from The Lab.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "laboratory" },
+  { "id": "late_d_ext_light", "name": "Leave Lighthouse", "description": "Extract from Lighthouse.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "lighthouse" },
+  { "id": "late_d_ext_streets", "name": "Leave Streets", "description": "Extract from Streets of Tarkov.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "tarkovstreets" },
+  { "id": "late_d_ext_shore", "name": "Leave Shoreline", "description": "Extract from Shoreline.", "type": "ExtractMap", "target": 1, "ticketReward": 1, "map": "shoreline" },
+  { "id": "late_d_scav_light", "name": "Peninsula scavs", "description": "Kill 10 scavs on Lighthouse.", "type": "KillScavsMap", "target": 10, "ticketReward": 1, "map": "lighthouse" },
+  { "id": "late_d_scav_streets", "name": "Street scavs", "description": "Kill 10 scavs on Streets of Tarkov.", "type": "KillScavsMap", "target": 10, "ticketReward": 1, "map": "tarkovstreets" },
+  { "id": "late_d_rogues", "name": "Rogues", "description": "Kill 2 rogues.", "type": "KillRogues", "target": 2, "ticketReward": 1 },
+  { "id": "late_d_pmc", "name": "Operators", "description": "Kill 2 PMCs.", "type": "KillPmcs", "target": 2, "ticketReward": 1 },
+  { "id": "late_d_pmc_streets", "name": "Street fight", "description": "Kill 1 PMC on Streets of Tarkov.", "type": "KillPmcsMap", "target": 1, "ticketReward": 1, "map": "tarkovstreets" },
+  { "id": "late_d_heads", "name": "Headshots", "description": "Land 5 headshot kills.", "type": "Headshots", "target": 5, "ticketReward": 1 },
+  { "id": "late_d_survive", "name": "Get out", "description": "Survive a raid.", "type": "Survive", "target": 1, "ticketReward": 1 },
+  { "id": "late_d_night", "name": "Night extract", "description": "Survive a night raid.", "type": "SurviveNight", "target": 1, "ticketReward": 1 },
+  { "id": "late_d_meds", "name": "Med pouch", "description": "Extract with 2 medical items found in raid.", "type": "FindInRaidCategory", "target": 2, "ticketReward": 1, "parent": "meds" },
+  { "id": "late_d_elec", "name": "Circuits", "description": "Extract with 2 electronics found in raid.", "type": "FindInRaidCategory", "target": 2, "ticketReward": 1, "parent": "electronics" },
+  { "id": "late_d_info", "name": "Paper", "description": "Extract with 1 info item found in raid.", "type": "FindInRaidCategory", "target": 1, "ticketReward": 1, "parent": "info" },
+  { "id": "late_d_rifle", "name": "Rifle work", "description": "Kill 6 scavs with an assault rifle.", "type": "KillScavsWeapon", "target": 6, "ticketReward": 1, "weapon": "assaultRifle" }
+]

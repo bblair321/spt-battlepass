@@ -222,6 +222,10 @@ public sealed class BattlePassChallenge
     [JsonPropertyName("extract")]
     public string? Extract { get; set; }
 
+    /// <summary>Profile value when an account challenge was rolled. Progress is the gain since then.</summary>
+    [JsonPropertyName("baseline")]
+    public int Baseline { get; set; }
+
     [JsonPropertyName("timeOfDay")]
     public string? TimeOfDay { get; set; }
 }
