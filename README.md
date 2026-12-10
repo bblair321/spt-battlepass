@@ -65,7 +65,7 @@ Edit JSON under `db/` (copied next to the server DLL):
 
 - `daily.json` / `weekly.json` / `monthly.json` — challenge pools
 - `shop.json` / `crate.json` — default exchange and season-end crate. Set `"preset": true` on a weapon tpl to mail the **default assembled build**, not a stripped receiver. Crate rows can set `"minTickets"` so that item only appears when leftover tickets reach that band.
-- `db/themes/<id>/` — optional monthly kits (`shop.json`, `track.json`, `crate.json`, `theme.json`). `config.json` `seasonThemes` maps `yyyy-MM` to a theme id (`2026-11` → `mid-wipe`). Months with no mapping use the root files.
+- `db/themes/<id>/` — optional monthly kits (`shop.json`, `track.json`, `crate.json`, `theme.json`). `config.json` `seasonThemes` maps `yyyy-MM` to a theme id (`2026-11` → `mid-wipe`). A month with no mapping cycles early-wipe, mid-wipe, and late-wipe by calendar month. The root files are used only when those themes are missing.
 - `track.json` — 10-level free/premium rewards. `"xp"` is the pass XP needed for that level. A reward is `"tickets": N` and/or an item `{ "name", "tpl", "count", "preset?" }`.
 - `config.json` — `debugGrants`, `grantAmount`, `catalogVersion`, reroll costs/limits, challenges per set, monthly bonus, XP per completed daily/weekly/monthly (`xpDaily` / `xpWeekly` / `xpMonthly`) plus `xpMonthlyBonus` when every monthly is done. Pass-track XP is `trackXpDaily` (10) / `trackXpWeekly` / `trackXpMonthly` / `trackXpMonthlyBonus`. Premium costs `premiumCostRoubles` (stash roubles). Set any XP field to `0` to disable it. Bump `catalogVersion` when you change the shop so live profiles restock instead of merging old offers. The server logs unknown item tpls on load.
 
@@ -81,7 +81,7 @@ Daily reroll costs **1 ticket** (3 max per day). Weekly reroll costs **2** (1 ma
 - `SurviveNight` / `SurviveDay` use the raid's time of day. Any challenge can also set `"timeOfDay": "night"` or `"day"`.
 - `FindInRaid` counts FIR items of `"tpl"` you extract with (you keep them). `FindInRaidCategory` counts FIR items under a parent (`"parent": "medkit"` / `electronics` / `barter` / `meds` / `drugs` / `building` / `info`, or a raw parent tpl). `HandOver` is a **TURN IN** on the challenge card and removes items from stash.
 - `KillBoss` uses `"boss": "killa"` (also `tagilla`, `bully` for Reshala, or a full `bossKilla` role).
-- `ExtractNamed` uses `"extract": "Dorms V-Ex"` (or `ZB-1011`, etc.). A map challenge only rolls when that location is enabled and has a scene, so unfinished maps such as Terminal and Labyrinth are skipped. A challenge already rolled on an unavailable map is replaced the next time the server builds your pass.
+- `ExtractNamed` uses `"extract": "Dorms V-Ex"` (or `ZB-1011`, etc.) and, when `"map"` is set, only counts on that map. The exit name is the extract point you leave through. A map challenge only rolls when that location is enabled and has a scene, so unfinished maps such as Terminal and Labyrinth are skipped. A challenge already rolled on an unavailable map is replaced the next time the server builds your pass.
 
 ## Fika / coop
 

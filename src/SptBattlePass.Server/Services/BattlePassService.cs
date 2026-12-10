@@ -1003,7 +1003,7 @@ public class BattlePassService(
                 "SurviveNight" => raid.Survived && raid.IsNight ? 1 : 0,
                 "SurviveDay" => raid.Survived && !raid.IsNight ? 1 : 0,
                 "ExtractMap" => raid.Survived && onMap ? 1 : 0,
-                "ExtractNamed" => raid.Survived && ItemParents.ExtractMatches(raid.Extract, challenge.Extract ?? "") ? 1 : 0,
+                "ExtractNamed" => raid.Survived && (string.IsNullOrWhiteSpace(challenge.Map) || onMap) && ItemParents.ExtractMatches(raid.Extract, challenge.Extract ?? "") ? 1 : 0,
                 "KillScavsMap" => onMap ? raid.Scavs : 0,
                 "KillPmcsMap" => onMap ? raid.Pmcs : 0,
                 "HeadshotsMap" => onMap ? raid.Headshots : 0,

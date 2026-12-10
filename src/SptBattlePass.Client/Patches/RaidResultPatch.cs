@@ -33,21 +33,6 @@ public sealed class RaidResultPatch : ModulePatch
                 return;
             }
 
-            if (__args != null)
-            {
-                foreach (object arg in __args)
-                {
-                    if (arg is string text
-                        && text.Length > 1
-                        && text.Length < 80
-                        && text.IndexOf('/') < 0
-                        && text.IndexOf('\\') < 0)
-                    {
-                        RaidProgress.SetExtract(text);
-                    }
-                }
-            }
-
             bool survived = __3 == ExitStatus.Survived || __3 == ExitStatus.Runner;
             Plugin.ReportRaidResult(survived);
         }

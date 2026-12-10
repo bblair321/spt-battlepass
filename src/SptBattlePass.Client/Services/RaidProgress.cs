@@ -239,11 +239,12 @@ public static class RaidProgress
                 or "Survive" or "SurviveCount"
                 or "KillWeapon" or "KillScavsWeapon" or "KillPmcsWeapon"
                 or "KillMelee" or "KillGrenade" or "HeadshotWeapon"
-                or "FindInRaid" or "FindInRaidCategory" or "ExtractNamed" => true,
+                or "FindInRaid" or "FindInRaidCategory" => true,
             "SurvivePmc" => !IsScavRaid,
             "SurviveDay" => !IsNight,
             "SurviveNight" => IsNight,
             "SurviveScav" => IsScavRaid,
+            "ExtractNamed" => string.IsNullOrWhiteSpace(challenge.Map) || LocationMatches(Location, challenge.Map),
             "ExtractMap" or "KillScavsMap" or "KillPmcsMap" or "HeadshotsMap" =>
                 LocationMatches(Location, challenge.Map),
             _ => false
@@ -378,26 +379,73 @@ public static class RaidProgress
 
     private static bool ItemMatchesParent(Item item, string want)
     {
-        string tpl = item.StringTemplateId;
-        if (string.Equals(tpl, want, StringComparison.OrdinalIgnoreCase))
+        string current = item?.StringTemplateId ?? "";
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int hop = 0; hop < 10 && current.Length > 0 && seen.Add(current); hop++)
         {
-            return true;
+            if (current.Equals(want, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            ItemTemplate template = hop == 0 ? item.Template : FindTemplate(current);
+            string parent = ParentIdOf(template);
+            if (parent.Length == 0 || parent == "0")
+            {
+                break;
+            }
+
+            current = parent;
+        }
+
+        return false;
+    }
+
+    private static Dictionary<string, ItemTemplate> _templatesById;
+
+    private static ItemTemplate FindTemplate(string id)
+    {
+        if (_templatesById == null)
+        {
+            _templatesById = new Dictionary<string, ItemTemplate>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                ItemFactory factory = Singleton<ItemFactory>.Instance;
+                if (factory?.ItemTemplates != null)
+                {
+                    foreach (var pair in factory.ItemTemplates)
+                    {
+                        string key = pair.Key.ToString();
+                        if (!string.IsNullOrEmpty(key) && pair.Value != null)
+                        {
+                            _templatesById[key] = pair.Value;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        return _templatesById.TryGetValue(id, out ItemTemplate template) ? template : null;
+    }
+
+    private static string ParentIdOf(ItemTemplate template)
+    {
+        if (template == null)
+        {
+            return "";
         }
 
         try
         {
-            object template = item.GetType().GetProperty("Template")?.GetValue(item);
-            object parent = template == null
-                ? null
-                : template.GetType().GetProperty("_parent")?.GetValue(template)
-                  ?? template.GetType().GetProperty("Parent")?.GetValue(template)
-                  ?? template.GetType().GetField("_parent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(template);
-            string parentId = parent?.ToString() ?? "";
-            return parentId.Equals(want, StringComparison.OrdinalIgnoreCase);
+            object parent = template.GetType().GetProperty("ParentId")?.GetValue(template);
+            return parent?.ToString() ?? "";
         }
         catch
         {
-            return false;
+            return "";
         }
     }
 

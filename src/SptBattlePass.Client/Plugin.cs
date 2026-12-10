@@ -54,6 +54,8 @@ public class Plugin : BaseUnityPlugin
         new RaidStartPatch().Enable();
         new KillTrackerPatch().Enable();
         new RaidResultPatch().Enable();
+        new ExtractStartPatch().Enable();
+        new ExtractCancelPatch().Enable();
         SoundUtil.Init();
         Log.LogInfo("SPT Battle Pass client loaded. Open Character / inventory and click BATTLE PASS.");
         if (FikaCompat.IsHeadless)
@@ -113,7 +115,7 @@ public class Plugin : BaseUnityPlugin
         _raidWidget.Hide();
         _toasts.Hide();
 
-        Log.LogInfo($"[BattlePass] Reporting raid survived={survived} loc={result.Location} scavRaid={result.IsScavRaid} night={result.IsNight} scav={result.ScavKills} pmc={result.PmcKills} boss={result.BossKills} raider={result.RaiderKills} rogue={result.RogueKills} cultist={result.CultistKills} hs={result.Headshots} pmcHs={result.PmcHeadshots} melee={result.MeleeKills} nade={result.GrenadeKills}");
+        Log.LogInfo($"[BattlePass] Reporting raid survived={survived} loc={result.Location} extract={result.Extract} scavRaid={result.IsScavRaid} night={result.IsNight} scav={result.ScavKills} pmc={result.PmcKills} boss={result.BossKills} raider={result.RaiderKills} rogue={result.RogueKills} cultist={result.CultistKills} hs={result.Headshots} pmcHs={result.PmcHeadshots} melee={result.MeleeKills} nade={result.GrenadeKills}");
         Task<RaidEndResultDto> task = BattlePassApi.ReportRaidAsync(result);
         while (!task.IsCompleted)
         {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Utils;
@@ -43,7 +44,30 @@ public class ChallengeCatalog
             return theme.Trim();
         }
 
+        string cycled = CycledThemeId(month);
+        if (cycled.Length > 0)
+        {
+            return cycled;
+        }
+
         return "";
+    }
+
+    private string CycledThemeId(string month)
+    {
+        if (month.Length < 7 || !int.TryParse(month.Substring(5, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int monthNumber))
+        {
+            return "";
+        }
+
+        if (monthNumber < 1 || monthNumber > 12)
+        {
+            return "";
+        }
+
+        string[] order = ["early-wipe", "mid-wipe", "late-wipe"];
+        string id = order[(monthNumber - 1) % order.Length];
+        return Themes.ContainsKey(id) ? id : "";
     }
 
     public SeasonThemeInfo ThemeFor(string? seasonId)
