@@ -31,14 +31,26 @@ public class BattlePassService(
     {
         var state = await LoadAsync(sessionId);
         RolloverResult rollover = ApplyRollovers(state, sessionId);
-        if (rollover.Changed)
+        int freeBefore = state.TrackFreeClaimed;
+        int premiumBefore = state.TrackPremiumClaimed;
+        int cachesBefore = state.TrackCachesClaimed;
+        int ticketsBefore = state.Tickets;
+        bool mailed = GrantTrackRewards(sessionId, state) || GrantOverflowCaches(sessionId, state);
+        bool progressChanged = rollover.Changed
+            || mailed
+            || state.TrackFreeClaimed != freeBefore
+            || state.TrackPremiumClaimed != premiumBefore
+            || state.TrackCachesClaimed != cachesBefore
+            || state.Tickets != ticketsBefore;
+        if (progressChanged)
         {
             await SaveAsync(sessionId, state);
         }
 
-        if (rollover.MailedCrate)
+        if (rollover.MailedCrate || mailed)
         {
             await saveServer.SaveProfileAsync(sessionId);
+            logger.Info($"[BattlePass] status catch-up mailed rewards session={sessionId} levelClaimed={state.TrackFreeClaimed}/{state.TrackPremiumClaimed} caches={state.TrackCachesClaimed} tickets={state.Tickets}");
         }
 
         return ToStatus(state);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
 using Comfort.Common;
@@ -15,15 +16,40 @@ internal static class BattlePassItemIcons
 {
     private const int MaxAttempts = 8;
     private const float RetryDelay = 2f;
+    private const int RenderScale = 1;
+    private const float SharpMin = 320f;
 
     private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+    private static readonly Dictionary<int, Rect> OpaqueRects = new Dictionary<int, Rect>();
     private static readonly Dictionary<string, string> Descriptions = new Dictionary<string, string>();
     private static readonly HashSet<string> Queued = new HashSet<string>();
-    private static readonly Queue<string> Pending = new Queue<string>();
+    private static readonly Queue<IconRequest> Pending = new Queue<IconRequest>();
     private static readonly Dictionary<string, Miss> Misses = new Dictionary<string, Miss>();
-    private static MethodInfo _createItem;
-    private static PropertyInfo _singletonInstance;
+    private static readonly List<SavedIcon> SavedIcons = new List<SavedIcon>();
     private static bool _pumping;
+    private static bool _clearedLowResCache;
+
+    internal static bool CaptureBuiltWeapon;
+    internal static bool ClaimNextRender;
+    internal static string ExpectedTemplateId;
+
+    private struct IconRequest
+    {
+        public string TemplateId;
+        public bool Preset;
+        public bool Sharp;
+    }
+
+    private sealed class IconSlot
+    {
+        public Sprite Sprite;
+    }
+
+    private struct SavedIcon
+    {
+        public PreviewPivot.IconSettings Settings;
+        public Sprite Sprite;
+    }
 
     private struct Miss
     {
@@ -32,14 +58,15 @@ internal static class BattlePassItemIcons
         public bool Permanent;
     }
 
-    public static Sprite Get(string templateId)
+    public static Sprite Get(string templateId, bool preset = false, bool sharp = false)
     {
         if (string.IsNullOrEmpty(templateId))
         {
             return null;
         }
 
-        if (!Cache.TryGetValue(templateId, out Sprite sprite))
+        string key = CacheKey(templateId, preset, sharp);
+        if (!Cache.TryGetValue(key, out Sprite sprite))
         {
             return null;
         }
@@ -49,7 +76,7 @@ internal static class BattlePassItemIcons
             return sprite;
         }
 
-        Cache.Remove(templateId);
+        Cache.Remove(key);
         return null;
     }
 
@@ -60,22 +87,23 @@ internal static class BattlePassItemIcons
             return "";
         }
 
-        return Descriptions.TryGetValue(templateId, out string text) ? text ?? "" : "";
+        return Descriptions.TryGetValue(templateId, out string text) && IsReadable(text) ? text : "";
     }
 
-    public static bool IsLoading(string templateId)
+    public static bool IsLoading(string templateId, bool preset = false, bool sharp = false)
     {
-        return !string.IsNullOrEmpty(templateId) && Queued.Contains(templateId);
+        return !string.IsNullOrEmpty(templateId) && Queued.Contains(CacheKey(templateId, preset, sharp));
     }
 
-    public static void Request(string templateId)
+    public static void Request(string templateId, bool preset = false, bool sharp = false)
     {
-        if (string.IsNullOrEmpty(templateId) || Queued.Contains(templateId) || Get(templateId) != null)
+        string key = CacheKey(templateId, preset, sharp);
+        if (string.IsNullOrEmpty(templateId) || Queued.Contains(key) || Get(templateId, preset, sharp) != null)
         {
             return;
         }
 
-        if (Misses.TryGetValue(templateId, out Miss miss)
+        if (Misses.TryGetValue(key, out Miss miss)
             && (miss.Permanent || miss.Attempts >= MaxAttempts || Time.unscaledTime - miss.LastTry < RetryDelay))
         {
             return;
@@ -86,15 +114,66 @@ internal static class BattlePassItemIcons
             return;
         }
 
-        Queued.Add(templateId);
-        Pending.Enqueue(templateId);
+        Queued.Add(key);
+        Pending.Enqueue(new IconRequest { TemplateId = templateId, Preset = preset, Sharp = sharp });
         if (!_pumping)
         {
             Plugin.Instance.StartCoroutine(Pump());
         }
     }
 
+    internal static async Task<GameObject> HideBakedIcon(Task<GameObject> task, Item item)
+    {
+        GameObject model = await task;
+        if (!CaptureBuiltWeapon || model == null || item == null || item.TemplateId.ToString() != ExpectedTemplateId)
+        {
+            return model;
+        }
+
+        PreviewPivot pivot = model.GetComponent<PreviewPivot>();
+        if (pivot?.Icon == null || pivot.Icon.overrideIcon == null)
+        {
+            return model;
+        }
+
+        SavedIcons.Add(new SavedIcon { Settings = pivot.Icon, Sprite = pivot.Icon.overrideIcon });
+        pivot.Icon.overrideIcon = null;
+        return model;
+    }
+
+    internal static async Task<Sprite> FinishBuiltIcon(Task<Sprite> task)
+    {
+        try
+        {
+            return await task;
+        }
+        finally
+        {
+            RestoreBakedIcons();
+        }
+    }
+
+    internal static void RestoreBakedIcons()
+    {
+        for (int i = 0; i < SavedIcons.Count; i++)
+        {
+            SavedIcon saved = SavedIcons[i];
+            if (saved.Settings != null && saved.Settings.overrideIcon == null)
+            {
+                saved.Settings.overrideIcon = saved.Sprite;
+            }
+        }
+
+        SavedIcons.Clear();
+        ClaimNextRender = false;
+    }
+
     public static void Draw(Rect area, Sprite sprite, Color tint)
+    {
+        Draw(area, sprite, tint, false);
+    }
+
+    public static void Draw(Rect area, Sprite sprite, Color tint, bool tight)
     {
         if (sprite == null || sprite.texture == null)
         {
@@ -102,7 +181,12 @@ internal static class BattlePassItemIcons
         }
 
         Texture2D texture = sprite.texture;
-        Rect textureRect = sprite.textureRect;
+        Rect textureRect = tight ? OpaqueRect(sprite) : sprite.textureRect;
+        if (textureRect.width < 1f || textureRect.height < 1f)
+        {
+            textureRect = sprite.textureRect;
+        }
+
         var uv = new Rect(
             textureRect.x / texture.width,
             textureRect.y / texture.height,
@@ -126,172 +210,432 @@ internal static class BattlePassItemIcons
             width,
             height);
         Color previous = GUI.color;
+        float bias = texture.mipMapBias;
+        FilterMode filter = texture.filterMode;
+        texture.mipMapBias = -16f;
+        texture.filterMode = FilterMode.Bilinear;
         GUI.color = tint;
         GUI.DrawTextureWithTexCoords(dest, texture, uv);
         GUI.color = previous;
+        texture.mipMapBias = bias;
+        texture.filterMode = filter;
+    }
+
+    public static Rect OpaqueRect(Sprite sprite)
+    {
+        Rect fallback = sprite != null ? sprite.textureRect : new Rect(0f, 0f, 1f, 1f);
+        if (sprite == null || sprite.texture == null)
+        {
+            return fallback;
+        }
+
+        int key = sprite.GetInstanceID();
+        if (OpaqueRects.TryGetValue(key, out Rect cached))
+        {
+            return cached;
+        }
+
+        Rect bounds = fallback;
+        try
+        {
+            int x = Mathf.Clamp(Mathf.FloorToInt(fallback.x), 0, sprite.texture.width - 1);
+            int y = Mathf.Clamp(Mathf.FloorToInt(fallback.y), 0, sprite.texture.height - 1);
+            int width = Mathf.Clamp(Mathf.FloorToInt(fallback.width), 1, sprite.texture.width - x);
+            int height = Mathf.Clamp(Mathf.FloorToInt(fallback.height), 1, sprite.texture.height - y);
+            Color32[] pixels = sprite.texture.GetPixels32();
+            int texWidth = sprite.texture.width;
+            int minX = width;
+            int minY = height;
+            int maxX = -1;
+            int maxY = -1;
+            for (int row = 0; row < height; row++)
+            {
+                int texRow = (y + row) * texWidth;
+                for (int col = 0; col < width; col++)
+                {
+                    if (pixels[texRow + x + col].a < 16)
+                    {
+                        continue;
+                    }
+
+                    if (col < minX)
+                    {
+                        minX = col;
+                    }
+
+                    if (row < minY)
+                    {
+                        minY = row;
+                    }
+
+                    if (col > maxX)
+                    {
+                        maxX = col;
+                    }
+
+                    if (row > maxY)
+                    {
+                        maxY = row;
+                    }
+                }
+            }
+
+            if (maxX >= minX && maxY >= minY)
+            {
+                bounds = new Rect(x + minX, y + minY, maxX - minX + 1, maxY - minY + 1);
+            }
+        }
+        catch
+        {
+            bounds = fallback;
+        }
+
+        OpaqueRects[key] = bounds;
+        return bounds;
     }
 
     private static IEnumerator Pump()
     {
         _pumping = true;
+        ClearLowResCache();
         while (Pending.Count > 0)
         {
-            string templateId = Pending.Dequeue();
-            yield return Load(templateId);
-            Queued.Remove(templateId);
+            IconRequest request = Pending.Dequeue();
+            yield return Load(request);
+            Queued.Remove(CacheKey(request.TemplateId, request.Preset, request.Sharp));
         }
 
         _pumping = false;
     }
 
-    private static IEnumerator Load(string templateId)
+    private static IEnumerator Load(IconRequest request)
     {
-        Task<Sprite> task = null;
+        string templateId = request.TemplateId;
+        string key = CacheKey(templateId, request.Preset, request.Sharp);
+        if (request.Sharp)
+        {
+            Sprite filed = LoadSharp(key);
+            if (filed != null)
+            {
+                Keep(key, filed);
+                yield break;
+            }
+        }
+
+        Item item = null;
         try
         {
-            object factory = ItemFactoryInstance();
+            ItemFactory factory = Singleton<ItemFactory>.Instance;
             if (factory == null)
             {
                 yield break;
             }
 
-            Item item = CreateDummyItem(factory, templateId);
+            item = request.Preset ? factory.GetPresetItem(templateId) : factory.CreateItem(MongoID.Generate(false), templateId, null);
             if (item == null)
             {
-                NoteMiss(templateId, false);
+                NoteMiss(key, false);
                 yield break;
             }
 
+            if (request.Preset && !HasAttachedMods(item))
+            {
+                Plugin.Log.LogWarning($"[BattlePass] Default build missing for {templateId}; showing the receiver.");
+            }
+
             RememberDescription(templateId, item);
-            task = ItemViewFactory.GetItemSpriteAsync(item, 1);
         }
         catch (Exception exception)
         {
             bool missing = exception.Message != null
                            && exception.Message.IndexOf("Cannot find template", StringComparison.OrdinalIgnoreCase) >= 0;
             Plugin.Log.LogWarning($"[BattlePass] Icon load failed for {templateId}: {exception.Message}");
-            NoteMiss(templateId, missing);
+            NoteMiss(key, missing);
             yield break;
         }
 
-        while (task != null && !task.IsCompleted)
+        bool capture = request.Preset && HasAttachedMods(item);
+        var slot = new IconSlot();
+        if (request.Sharp)
         {
-            yield return null;
+            int scale = SharpScale(item);
+            yield return RenderSprite(item, templateId, false, scale, slot);
+            if (slot.Sprite == null || LongSide(slot.Sprite) < SharpMin)
+            {
+                slot.Sprite = null;
+                yield return RenderSprite(item, templateId, true, scale, slot);
+            }
+        }
+        else if (capture)
+        {
+            yield return RenderSprite(item, templateId, true, RenderScale, slot);
+        }
+        else
+        {
+            yield return RequestGameIcon(item, templateId, false, false, slot);
         }
 
-        Sprite sprite = null;
-        try
-        {
-            sprite = task?.Result;
-        }
-        catch (Exception exception)
-        {
-            Plugin.Log.LogWarning($"[BattlePass] Icon result failed for {templateId}: {exception.Message}");
-        }
-
+        Sprite sprite = slot.Sprite;
         if (sprite != null && sprite.texture != null)
         {
-            Cache[templateId] = sprite;
-            Misses.Remove(templateId);
+            if (sprite.texture.filterMode == FilterMode.Point)
+            {
+                sprite.texture.filterMode = FilterMode.Bilinear;
+            }
+
+            Keep(key, sprite);
+            if (request.Sharp && LongSide(sprite) >= SharpMin * 0.85f)
+            {
+                SaveSharp(key, sprite);
+            }
+
             yield break;
         }
 
         Plugin.Log.LogWarning($"[BattlePass] Icon empty for {templateId}");
-        NoteMiss(templateId, false);
+        NoteMiss(key, false);
     }
 
-    private static object ItemFactoryInstance()
+    private static IEnumerator RequestGameIcon(Item item, string templateId, bool capture, bool forced, IconSlot slot)
     {
-        ResolveFactory();
-        if (_singletonInstance == null)
-        {
-            return null;
-        }
-
-        return _singletonInstance.GetValue(null);
-    }
-
-    private static Item CreateDummyItem(object factory, string templateId)
-    {
-        if (factory == null || _createItem == null)
-        {
-            return null;
-        }
-
-        string id = MongoID.Generate(false);
-        return _createItem.Invoke(factory, new object[] { id, templateId, null }) as Item;
-    }
-
-    private static void ResolveFactory()
-    {
-        if (_createItem != null)
-        {
-            return;
-        }
-
-        Type[] types;
+        ItemIcon icon = null;
         try
         {
-            types = typeof(Item).Assembly.GetTypes();
+            if (capture)
+            {
+                CaptureBuiltWeapon = true;
+                ExpectedTemplateId = templateId;
+                ClaimNextRender = true;
+            }
+
+            icon = ItemViewFactory.LoadItemIcon(item, RenderScale, forced);
         }
-        catch (ReflectionTypeLoadException exception)
+        catch (Exception exception)
         {
-            types = exception.Types;
+            Plugin.Log.LogWarning($"[BattlePass] Icon request failed for {templateId}: {exception.Message}");
         }
 
-        if (types == null)
+        float deadline = Time.unscaledTime + 25f;
+        while (icon != null && Time.unscaledTime < deadline)
+        {
+            Sprite sprite = icon.Sprite;
+            if (sprite != null && sprite.texture != null)
+            {
+                slot.Sprite = sprite;
+                break;
+            }
+
+            yield return null;
+        }
+
+        CaptureBuiltWeapon = false;
+        ExpectedTemplateId = null;
+        ClaimNextRender = false;
+        RestoreBakedIcons();
+    }
+
+    private static float LongSide(Sprite sprite)
+    {
+        if (sprite == null || sprite.texture == null)
+        {
+            return 0f;
+        }
+
+        return Mathf.Max(sprite.texture.width, sprite.texture.height);
+    }
+
+    private static void ClearLowResCache()
+    {
+        if (_clearedLowResCache)
         {
             return;
         }
 
-        foreach (Type type in types)
+        _clearedLowResCache = true;
+        try
         {
-            if (type == null)
+            string folder = Path.GetDirectoryName(typeof(BattlePassItemIcons).Assembly.Location);
+            if (string.IsNullOrEmpty(folder))
             {
-                continue;
+                return;
             }
 
-            MethodInfo create = null;
-            try
+            string cache = Path.Combine(folder, "icon-cache");
+            if (Directory.Exists(cache))
             {
-                foreach (MethodInfo method in type.GetMethods(BindingFlags.Instance | BindingFlags.Public))
-                {
-                    if (method.Name != "CreateItem" || method.ReturnType != typeof(Item))
-                    {
-                        continue;
-                    }
-
-                    ParameterInfo[] parameters = method.GetParameters();
-                    if (parameters.Length == 3
-                        && parameters[0].ParameterType == typeof(string)
-                        && parameters[1].ParameterType == typeof(string))
-                    {
-                        create = method;
-                        break;
-                    }
-                }
+                Directory.Delete(cache, true);
             }
-            catch
-            {
-                continue;
-            }
-
-            if (create == null)
-            {
-                continue;
-            }
-
-            Type singletonType = typeof(Singleton<>).MakeGenericType(type);
-            PropertyInfo instance = singletonType.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
-            if (instance == null)
-            {
-                continue;
-            }
-
-            _createItem = create;
-            _singletonInstance = instance;
-            return;
         }
+        catch (Exception exception)
+        {
+            Plugin.Log.LogWarning($"[BattlePass] Could not remove the old icon cache: {exception.Message}");
+        }
+    }
+
+    private static string CacheKey(string templateId, bool preset, bool sharp = false)
+    {
+        string key = preset ? templateId + "|preset" : templateId;
+        return sharp ? key + "|sharp" : key;
+    }
+
+    private static int SharpScale(Item item)
+    {
+        try
+        {
+            IntVec2 pixels = ItemViewFactory.GetCellPixelSize(item.CalculateCellSize());
+            float cell = Mathf.Max(1f, Mathf.Max(pixels.X, pixels.Y));
+            return Mathf.Clamp(Mathf.CeilToInt(SharpMin / cell), 2, 8);
+        }
+        catch
+        {
+            return 6;
+        }
+    }
+
+    private static IEnumerator RenderSprite(Item item, string templateId, bool stripBaked, int scale, IconSlot slot)
+    {
+        Task<Sprite> attempt = null;
+        try
+        {
+            if (stripBaked)
+            {
+                CaptureBuiltWeapon = true;
+                ExpectedTemplateId = templateId;
+                ClaimNextRender = true;
+            }
+
+            attempt = ItemViewFactory.GetItemSpriteAsync(item, scale);
+        }
+        catch (Exception exception)
+        {
+            Plugin.Log.LogWarning($"[BattlePass] Sharp icon failed for {templateId}: {exception.Message}");
+        }
+
+        while (attempt != null && !attempt.IsCompleted)
+        {
+            yield return null;
+        }
+
+        try
+        {
+            if (attempt != null && attempt.Status == TaskStatus.RanToCompletion)
+            {
+                slot.Sprite = attempt.Result;
+            }
+        }
+        catch (Exception exception)
+        {
+            Plugin.Log.LogWarning($"[BattlePass] Sharp icon result failed for {templateId}: {exception.Message}");
+        }
+
+        CaptureBuiltWeapon = false;
+        ExpectedTemplateId = null;
+        ClaimNextRender = false;
+        RestoreBakedIcons();
+    }
+
+    private static string SharpPath(string key)
+    {
+        string folder = Path.GetDirectoryName(typeof(BattlePassItemIcons).Assembly.Location);
+        if (string.IsNullOrEmpty(folder))
+        {
+            return null;
+        }
+
+        string name = key.Replace("|", ".") + ".png";
+        return Path.Combine(folder, "sharp-icons", name);
+    }
+
+    private static Sprite LoadSharp(string key)
+    {
+        try
+        {
+            string path = SharpPath(key);
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            {
+                return null;
+            }
+
+            byte[] bytes = File.ReadAllBytes(path);
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            if (!ImageConversion.LoadImage(texture, bytes, false) || Mathf.Max(texture.width, texture.height) < SharpMin * 0.85f)
+            {
+                UnityEngine.Object.Destroy(texture);
+                return null;
+            }
+
+            return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+        }
+        catch (Exception exception)
+        {
+            Plugin.Log.LogWarning($"[BattlePass] Sharp icon read failed for {key}: {exception.Message}");
+            return null;
+        }
+    }
+
+    private static void SaveSharp(string key, Sprite sprite)
+    {
+        try
+        {
+            string path = SharpPath(key);
+            if (string.IsNullOrEmpty(path) || sprite == null || sprite.texture == null)
+            {
+                return;
+            }
+
+            Rect rect = sprite.textureRect;
+            bool dedicated = rect.width >= sprite.texture.width * 0.9f && rect.height >= sprite.texture.height * 0.9f;
+            if (!dedicated)
+            {
+                return;
+            }
+
+            byte[] png = ImageConversion.EncodeToPNG(sprite.texture);
+            if (png == null || png.Length == 0)
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllBytes(path, png);
+        }
+        catch (Exception exception)
+        {
+            Plugin.Log.LogWarning($"[BattlePass] Sharp icon save failed for {key}: {exception.Message}");
+        }
+    }
+
+    private static void Keep(string key, Sprite sprite)
+    {
+        Cache[key] = sprite;
+        Misses.Remove(key);
+    }
+
+    private static bool HasAttachedMods(Item item)
+    {
+        if (item == null)
+        {
+            return false;
+        }
+
+        bool root = true;
+        foreach (Item part in item.GetAllItems())
+        {
+            if (root)
+            {
+                root = false;
+                continue;
+            }
+
+            return part != null;
+        }
+
+        return false;
     }
 
     private static void RememberDescription(string templateId, Item item)
@@ -346,12 +690,39 @@ internal static class BattlePassItemIcons
 
     private static bool IsReadable(string value)
     {
-        if (string.IsNullOrWhiteSpace(value) || value.Length < 8)
+        if (string.IsNullOrWhiteSpace(value) || value.Length < 12)
         {
             return false;
         }
 
-        return value.IndexOf(' ') >= 0;
+        string trimmed = value.Trim();
+        int space = trimmed.IndexOf(' ');
+        if (space == 24 && IsHexId(trimmed.Substring(0, 24)))
+        {
+            return false;
+        }
+
+        return trimmed.IndexOf(' ') >= 0 && trimmed.IndexOf("Description", StringComparison.OrdinalIgnoreCase) != 0;
+    }
+
+    private static bool IsHexId(string value)
+    {
+        if (value == null || value.Length != 24)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            char c = value[i];
+            bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!hex)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void NoteMiss(string templateId, bool permanent)

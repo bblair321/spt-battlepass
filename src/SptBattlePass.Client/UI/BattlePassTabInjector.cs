@@ -291,7 +291,7 @@ internal static class BattlePassTabInjector
         button.transition = Selectable.Transition.None;
         button.interactable = true;
         button.targetGraphic = hitbox;
-        button.onClick.AddListener(Plugin.TogglePanel);
+        button.onClick.AddListener(Plugin.OpenPanel);
 
         EventTrigger trigger = clone.GetComponent<EventTrigger>() ?? clone.AddComponent<EventTrigger>();
         trigger.triggers.Clear();

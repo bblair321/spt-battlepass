@@ -1,16 +1,18 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace SptBattlePass.Client.UI;
 
 internal static class TarkovUi
 {
-    public static readonly Color Overlay = new Color(0f, 0f, 0f, 0.62f);
-    public static readonly Color Panel = new Color(0.066f, 0.066f, 0.068f, 0.97f);
-    public static readonly Color Amber = new Color(0.804f, 0.522f, 0.196f, 1f);
-    public static readonly Color Text = new Color(0.865f, 0.865f, 0.875f, 1f);
-    public static readonly Color Grey = new Color(0.64f, 0.64f, 0.655f, 1f);
-    public static readonly Color Dim = new Color(0.48f, 0.48f, 0.495f, 1f);
+    public static readonly Color Overlay = new Color(0f, 0f, 0f, 0.78f);
+    public static readonly Color Panel = new Color(0.027f, 0.027f, 0.03f, 1f);
+    public static readonly Color Amber = new Color(0.878f, 0.51f, 0.176f, 1f);
+    public static readonly Color Text = new Color(0.93f, 0.93f, 0.935f, 1f);
+    public static readonly Color Grey = new Color(0.55f, 0.55f, 0.56f, 1f);
+    public static readonly Color Dim = new Color(0.40f, 0.40f, 0.415f, 1f);
     public static readonly Color Green = new Color(0.42f, 0.64f, 0.38f, 1f);
     public static readonly Color Red = new Color(0.78f, 0.29f, 0.235f, 1f);
     public static readonly Color Item = new Color(0.11f, 0.11f, 0.116f, 1f);
@@ -35,7 +37,44 @@ internal static class TarkovUi
     public static Texture2D IdleBarTex { get; private set; }
 
     private static readonly Dictionary<int, Texture2D> Cache = new Dictionary<int, Texture2D>();
+    private static readonly string[] SeasonBanners =
+    {
+        "banner_woods.png",
+        "banner_shoreline.png",
+        "banner_bigmap.png",
+        "banner_interchange.png",
+        "banner_factory4.png",
+        "banner_lighthouse.png",
+        "banner_City_final.png",
+        "banner_RezervBase.png",
+        "banner_TarkovStreets.png",
+        "banner_laboratory.png",
+        "banner_Sandbox.png",
+        "banner_tarkov.png"
+    };
+
+    private static Texture2D _scene;
+    private static string _sceneSeason;
     private static bool _ready;
+
+    public static Texture2D Scene(string seasonId)
+    {
+        string key = string.IsNullOrEmpty(seasonId) ? "current" : seasonId;
+        if (_sceneSeason == key)
+        {
+            return _scene;
+        }
+
+        if (_scene != null)
+        {
+            UnityEngine.Object.Destroy(_scene);
+            _scene = null;
+        }
+
+        _sceneSeason = key;
+        _scene = LoadScene(BannerFor(seasonId));
+        return _scene;
+    }
 
     public static void Ensure()
     {
@@ -59,6 +98,17 @@ internal static class TarkovUi
             return;
         }
 
+        Font condensed = Font.CreateDynamicFontFromOSFont(new[] { "Bahnschrift", "Arial Narrow", "Segoe UI" }, 32);
+        string face = condensed != null && condensed.fontNames != null && condensed.fontNames.Length > 0
+            ? condensed.fontNames[0]
+            : condensed?.name ?? "";
+        if (face.IndexOf("Bahnschrift", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || face.IndexOf("Narrow", System.StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            Font = condensed;
+            return;
+        }
+
         Font[] fonts = Resources.FindObjectsOfTypeAll<Font>();
         foreach (Font font in fonts)
         {
@@ -76,7 +126,75 @@ internal static class TarkovUi
             }
         }
 
-        Font = Font.CreateDynamicFontFromOSFont(new[] { "Bender", "Bahnschrift", "Segoe UI" }, 16);
+        Font = condensed ?? Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI" }, 32);
+    }
+
+    private static string BannerFor(string seasonId)
+    {
+        int month = DateTime.UtcNow.Month;
+        if (!string.IsNullOrEmpty(seasonId))
+        {
+            int dash = seasonId.LastIndexOf('-');
+            if (dash >= 0
+                && int.TryParse(seasonId.Substring(dash + 1), out int parsed)
+                && parsed >= 1
+                && parsed <= 12)
+            {
+                month = parsed;
+            }
+        }
+
+        return SeasonBanners[month - 1];
+    }
+
+    private static Texture2D LoadScene(string preferred)
+    {
+        try
+        {
+            string game = Path.GetDirectoryName(Application.dataPath);
+            if (string.IsNullOrEmpty(game))
+            {
+                return null;
+            }
+
+            string[] names = { preferred, "banner_tarkov.png", "banner_default.png" };
+            string[] roots =
+            {
+                Path.Combine(game, "SPT_Runtime", "SPT_Data", "images", "banners"),
+                Path.Combine(game, "SPT", "SPT_Data", "images", "banners")
+            };
+            foreach (string root in roots)
+            {
+                foreach (string name in names)
+                {
+                    string path = Path.Combine(root, name);
+                    if (!File.Exists(path))
+                    {
+                        continue;
+                    }
+
+                    byte[] bytes = File.ReadAllBytes(path);
+                    var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+                    {
+                        wrapMode = TextureWrapMode.Clamp,
+                        filterMode = FilterMode.Bilinear,
+                        hideFlags = HideFlags.HideAndDontSave
+                    };
+                    if (!ImageConversion.LoadImage(texture, bytes, true))
+                    {
+                        UnityEngine.Object.Destroy(texture);
+                        continue;
+                    }
+
+                    return texture;
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        return null;
     }
 
     public static Texture2D Tex(Color color)
@@ -125,7 +243,9 @@ internal static class TarkovUi
             alignment = align,
             wordWrap = wrap,
             clipping = TextClipping.Clip,
-            font = Font
+            font = Font,
+            padding = new RectOffset(0, 0, 1, 1),
+            margin = new RectOffset(0, 0, 0, 0)
         };
         gui.normal.textColor = color;
         return gui;

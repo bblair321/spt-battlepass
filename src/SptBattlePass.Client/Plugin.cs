@@ -41,6 +41,16 @@ public class Plugin : BaseUnityPlugin
         Instance._panel.Toggle();
     }
 
+    public static void OpenPanel()
+    {
+        if (Instance == null || !FikaCompat.ShouldRunClient)
+        {
+            return;
+        }
+
+        Instance._panel.Show();
+    }
+
     private void Awake()
     {
         Instance = this;
@@ -54,8 +64,33 @@ public class Plugin : BaseUnityPlugin
         new RaidStartPatch().Enable();
         new KillTrackerPatch().Enable();
         new RaidResultPatch().Enable();
-        new ExtractStartPatch().Enable();
-        new ExtractCancelPatch().Enable();
+        try
+        {
+            new ExtractStartPatch().Enable();
+        }
+        catch (Exception exception)
+        {
+            Log.LogError("[BattlePass] Named-extract hook skipped: " + exception.GetBaseException().Message);
+        }
+
+        try
+        {
+            new ExtractCancelPatch().Enable();
+        }
+        catch (Exception exception)
+        {
+            Log.LogError("[BattlePass] Extract-cancel hook skipped: " + exception.GetBaseException().Message);
+        }
+
+        try
+        {
+            new PresetIconModelPatch().Enable();
+            new PresetIconRestorePatch().Enable();
+        }
+        catch (Exception exception)
+        {
+            Log.LogError("[BattlePass] Built-weapon icon hook skipped: " + exception.GetBaseException().Message);
+        }
         SoundUtil.Init();
         Log.LogInfo("SPT Battle Pass client loaded. Open Character / inventory and click BATTLE PASS.");
         if (FikaCompat.IsHeadless)
@@ -280,7 +315,7 @@ public class Plugin : BaseUnityPlugin
 
         if (_panel.IsVisible && Input.GetKeyDown(KeyCode.Escape))
         {
-            _panel.Hide();
+            _panel.HandleEscape();
         }
 
         if (_panel.IsVisible != _panelWasVisible)
