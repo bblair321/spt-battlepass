@@ -25,6 +25,11 @@ public class BattlePassRouter(JsonUtil jsonUtil, BattlePassCallbacks callbacks)
                 await callbacks.HandleBuy(url, info, sessionId)
         ),
         new RouteAction<EmptyRequestData>(
+            BattlePassCallbacks.SpinRoute,
+            async (url, info, sessionId, output, cancellationToken) =>
+                await callbacks.HandleSpin(url, info, sessionId)
+        ),
+        new RouteAction<EmptyRequestData>(
             BattlePassCallbacks.GrantRoute,
             async (url, info, sessionId, output, cancellationToken) =>
                 await callbacks.HandleGrant(url, info, sessionId)

@@ -1,12 +1,416 @@
 [
-  { "level": 1, "xp": 50, "free": { "tickets": 1 }, "premium": { "name": "IFAK", "tpl": "590c678286f77426c9660122", "count": 1 } },
-  { "level": 2, "xp": 70, "free": { "name": "Aseptic bandage x4", "tpl": "544fb25a4bdc2dfb738b4567", "count": 4 }, "premium": { "name": "Factory emergency exit key", "tpl": "5448ba0b4bdc2d02308b456c", "count": 1 } },
-  { "level": 3, "xp": 80, "free": { "tickets": 1 }, "premium": { "name": "Analgin x2", "tpl": "544fb37f4bdc2dee738b4567", "count": 2 } },
-  { "level": 4, "xp": 100, "free": { "name": "5.45 PS x60", "tpl": "56dff3afd2720bba668b4567", "count": 60 }, "premium": { "name": "PM (default)", "tpl": "5448bd6b4bdc2dfc2f8b4569", "count": 1, "preset": true } },
-  { "level": 5, "xp": 120, "free": { "name": "Emergency water x3", "tpl": "60098b1705871270cd5352a1", "count": 3 }, "premium": { "name": "Dorm room 118 key", "tpl": "5672c92d4bdc2d180f8b4567", "count": 1 } },
-  { "level": 6, "xp": 140, "free": { "name": "IFAK", "tpl": "590c678286f77426c9660122", "count": 1 }, "premium": { "name": "SKS (default)", "tpl": "574d967124597745970e7c94", "count": 1, "preset": true } },
-  { "level": 7, "xp": 160, "free": { "name": "Bolts x10", "tpl": "57347c5b245977448d35f6e1", "count": 10 }, "premium": { "name": "Salewa", "tpl": "544fb45d4bdc2dee738b4568", "count": 1 } },
-  { "level": 8, "xp": 180, "free": { "tickets": 2 }, "premium": { "name": "PP-91 Kedr (default)", "tpl": "57d14d2524597714373db789", "count": 1, "preset": true } },
-  { "level": 9, "xp": 200, "free": { "name": "IFAK x2", "tpl": "590c678286f77426c9660122", "count": 2 }, "premium": { "name": "Dorm room 214 key", "tpl": "5780cf942459777df90dcb72", "count": 1 } },
-  { "level": 10, "xp": 250, "free": { "tickets": 4 }, "premium": { "name": "AKS-74U (default)", "tpl": "57dc2fa62459775949412633", "count": 1, "preset": true } }
+  {
+    "level": 1,
+    "xp": 25,
+    "free": {
+      "name": "Aseptic bandage x4",
+      "tpl": "544fb25a4bdc2dfb738b4567",
+      "count": 4
+    },
+    "premium": {
+      "name": "IFAK",
+      "tpl": "590c678286f77426c9660122",
+      "count": 1
+    }
+  },
+  {
+    "level": 2,
+    "xp": 25,
+    "free": {
+      "name": "AI-2 x2",
+      "tpl": "5755356824597772cb798962",
+      "count": 2
+    },
+    "premium": {
+      "name": "Factory emergency exit key",
+      "tpl": "5448ba0b4bdc2d02308b456c",
+      "count": 1
+    }
+  },
+  {
+    "level": 3,
+    "xp": 25,
+    "free": {
+      "tickets": 1
+    },
+    "premium": {
+      "name": "Analgin x2",
+      "tpl": "544fb37f4bdc2dee738b4567",
+      "count": 2
+    }
+  },
+  {
+    "level": 4,
+    "xp": 25,
+    "free": {
+      "name": "5.45 PS x60",
+      "tpl": "56dff3afd2720bba668b4567",
+      "count": 60
+    },
+    "premium": {
+      "name": "PM (default)",
+      "tpl": "5448bd6b4bdc2dfc2f8b4569",
+      "count": 1,
+      "preset": true
+    }
+  },
+  {
+    "level": 5,
+    "xp": 25,
+    "free": {
+      "name": "Emergency water x3",
+      "tpl": "60098b1705871270cd5352a1",
+      "count": 3
+    },
+    "premium": {
+      "name": "Dorm room 118 key",
+      "tpl": "5672c92d4bdc2d180f8b4567",
+      "count": 1
+    }
+  },
+  {
+    "level": 6,
+    "xp": 25,
+    "free": {
+      "name": "Bolts x10",
+      "tpl": "57347c5b245977448d35f6e1",
+      "count": 10
+    },
+    "premium": {
+      "name": "Salewa",
+      "tpl": "544fb45d4bdc2dee738b4568",
+      "count": 1
+    }
+  },
+  {
+    "level": 7,
+    "xp": 25,
+    "free": {
+      "name": "Analgin x2",
+      "tpl": "544fb37f4bdc2dee738b4567",
+      "count": 2
+    },
+    "premium": {
+      "name": "Dorm room 214 key",
+      "tpl": "5780cf942459777df90dcb72",
+      "count": 1
+    }
+  },
+  {
+    "level": 8,
+    "xp": 25,
+    "free": {
+      "tickets": 1
+    },
+    "premium": {
+      "name": "PP-91 Kedr (default)",
+      "tpl": "57d14d2524597714373db789",
+      "count": 1,
+      "preset": true
+    }
+  },
+  {
+    "level": 9,
+    "xp": 25,
+    "free": {
+      "name": "Screw nuts x10",
+      "tpl": "57347c77245977448d35f6e2",
+      "count": 10
+    },
+    "premium": {
+      "name": "Dorm room 110 key",
+      "tpl": "59136e1e86f774432f15d133",
+      "count": 1
+    }
+  },
+  {
+    "level": 10,
+    "xp": 25,
+    "free": {
+      "name": "IFAK",
+      "tpl": "590c678286f77426c9660122",
+      "count": 1
+    },
+    "premium": {
+      "name": "Gas station office key",
+      "tpl": "5780d0652459777df90dcb74",
+      "count": 1
+    }
+  },
+  {
+    "level": 11,
+    "xp": 25,
+    "free": {
+      "name": "9x19 Pst x50",
+      "tpl": "56d59d3ad2720bdb418b4577",
+      "count": 50
+    },
+    "premium": {
+      "name": "CMS surgical kit",
+      "tpl": "5d02778e86f774203e7dedbe",
+      "count": 1
+    }
+  },
+  {
+    "level": 12,
+    "xp": 25,
+    "free": {
+      "name": "Insulating tape x2",
+      "tpl": "5734795124597738002c6176",
+      "count": 2
+    },
+    "premium": {
+      "name": "MP-133 (default)",
+      "tpl": "54491c4f4bdc2db1078b4568",
+      "count": 1,
+      "preset": true
+    }
+  },
+  {
+    "level": 13,
+    "xp": 25,
+    "free": {
+      "tickets": 2
+    },
+    "premium": {
+      "name": "Dorm room 114 key",
+      "tpl": "59387a4986f77401cc236e62",
+      "count": 1
+    }
+  },
+  {
+    "level": 14,
+    "xp": 25,
+    "free": {
+      "name": "Iskra ration x2",
+      "tpl": "590c5d4b86f774784e1b9c45",
+      "count": 2
+    },
+    "premium": {
+      "name": "Grizzly",
+      "tpl": "590c657e86f77412b013051d",
+      "count": 1
+    }
+  },
+  {
+    "level": 15,
+    "xp": 25,
+    "free": {
+      "name": "Immobilizing splint x2",
+      "tpl": "544fb3364bdc2d34748b456a",
+      "count": 2
+    },
+    "premium": {
+      "name": "Machinery key",
+      "tpl": "590de52486f774226a0c24c2",
+      "count": 1
+    }
+  },
+  {
+    "level": 16,
+    "xp": 25,
+    "free": {
+      "name": "12/70 7mm buck x20",
+      "tpl": "560d5e524bdc2d25448b4571",
+      "count": 20
+    },
+    "premium": {
+      "name": "SKS (default)",
+      "tpl": "574d967124597745970e7c94",
+      "count": 1,
+      "preset": true
+    }
+  },
+  {
+    "level": 17,
+    "xp": 25,
+    "free": {
+      "name": "Pack of nails x2",
+      "tpl": "590c31c586f774245e3141b2",
+      "count": 2
+    },
+    "premium": {
+      "name": "ZB-014 key",
+      "tpl": "591afe0186f77431bd616a11",
+      "count": 1
+    }
+  },
+  {
+    "level": 18,
+    "xp": 25,
+    "free": {
+      "tickets": 2
+    },
+    "premium": {
+      "name": "Cottage back door key",
+      "tpl": "5a0eb6ac86f7743124037a28",
+      "count": 1
+    }
+  },
+  {
+    "level": 19,
+    "xp": 25,
+    "free": {
+      "name": "Pack of screws x2",
+      "tpl": "59e35ef086f7741777737012",
+      "count": 2
+    },
+    "premium": {
+      "name": "Meds case",
+      "tpl": "5aafbcd986f7745e590fff23",
+      "count": 1
+    }
+  },
+  {
+    "level": 20,
+    "xp": 25,
+    "free": {
+      "name": "IFAK",
+      "tpl": "590c678286f77426c9660122",
+      "count": 1
+    },
+    "premium": {
+      "name": "Mosin Infantry (default)",
+      "tpl": "5bfd297f0db834001a669119",
+      "count": 1,
+      "preset": true
+    }
+  },
+  {
+    "level": 21,
+    "xp": 25,
+    "free": {
+      "name": "7.62x39 PS x60",
+      "tpl": "5656d7c34bdc2d9d198b4587",
+      "count": 60
+    },
+    "premium": {
+      "name": "Weather station safe key",
+      "tpl": "5a0f006986f7741ffd2fe484",
+      "count": 1
+    }
+  },
+  {
+    "level": 22,
+    "xp": 25,
+    "free": {
+      "name": "Duct tape x2",
+      "tpl": "57347c1124597737fb1379e3",
+      "count": 2
+    },
+    "premium": {
+      "name": "Cottage safe key",
+      "tpl": "5a0f068686f7745b0d4ea242",
+      "count": 1
+    }
+  },
+  {
+    "level": 23,
+    "xp": 25,
+    "free": {
+      "tickets": 2
+    },
+    "premium": {
+      "name": "Ammunition case",
+      "tpl": "5aafbde786f774389d0cbc0f",
+      "count": 1
+    }
+  },
+  {
+    "level": 24,
+    "xp": 25,
+    "free": {
+      "name": "Salewa",
+      "tpl": "544fb45d4bdc2dee738b4568",
+      "count": 1
+    },
+    "premium": {
+      "name": "RB-ST key",
+      "tpl": "5d9f1fa686f774726974a992",
+      "count": 1
+    }
+  },
+  {
+    "level": 25,
+    "xp": 25,
+    "free": {
+      "name": "5.45 BT x60",
+      "tpl": "56dff061d2720bb5668b4567",
+      "count": 60
+    },
+    "premium": {
+      "name": "EMERCOM medical unit key",
+      "tpl": "5ad5db3786f7743568421cce",
+      "count": 1
+    }
+  },
+  {
+    "level": 26,
+    "xp": 25,
+    "free": {
+      "name": "Damaged hard drive",
+      "tpl": "590a386e86f77429692b27ab",
+      "count": 1
+    },
+    "premium": {
+      "name": "Salewa x2",
+      "tpl": "544fb45d4bdc2dee738b4568",
+      "count": 2
+    }
+  },
+  {
+    "level": 27,
+    "xp": 25,
+    "free": {
+      "name": "7.62x54R LPS x40",
+      "tpl": "5887431f2459777e1612938f",
+      "count": 40
+    },
+    "premium": {
+      "name": "5.45 BT x60",
+      "tpl": "56dff061d2720bb5668b4567",
+      "count": 60
+    }
+  },
+  {
+    "level": 28,
+    "xp": 25,
+    "free": {
+      "name": "RAM",
+      "tpl": "57347baf24597738002c6178",
+      "count": 1
+    },
+    "premium": {
+      "name": "PC CPU",
+      "tpl": "573477e124597737dd42e191",
+      "count": 1
+    }
+  },
+  {
+    "level": 29,
+    "xp": 25,
+    "free": {
+      "name": "PC CPU",
+      "tpl": "573477e124597737dd42e191",
+      "count": 1
+    },
+    "premium": {
+      "name": "Graphics card",
+      "tpl": "57347ca924597744596b4e71",
+      "count": 1
+    }
+  },
+  {
+    "level": 30,
+    "xp": 25,
+    "free": {
+      "tickets": 4
+    },
+    "premium": {
+      "name": "AKS-74U (default)",
+      "tpl": "57dc2fa62459775949412633",
+      "count": 1,
+      "preset": true
+    }
+  }
 ]

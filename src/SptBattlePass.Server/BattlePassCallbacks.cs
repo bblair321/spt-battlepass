@@ -14,6 +14,7 @@ public class BattlePassCallbacks(ISptLogger<BattlePassCallbacks> logger, HttpRes
     public const string StatusRoute = "/client/battlepass/status";
     public const string RaidEndRoute = "/client/battlepass/raidend";
     public const string BuyRoute = "/client/battlepass/buy";
+    public const string SpinRoute = "/client/battlepass/spin";
     public const string GrantRoute = "/client/battlepass/grant";
     public const string RerollRoute = "/client/battlepass/reroll";
     public const string HandoverRoute = "/client/battlepass/handover";
@@ -37,6 +38,13 @@ public class BattlePassCallbacks(ISptLogger<BattlePassCallbacks> logger, HttpRes
     {
         logger.Info($"[BattlePass] {BuyRoute} session={sessionId} offer={info.Id}");
         BuyResult result = await battlePassService.BuyAsync(sessionId, info.Id ?? "", info.Count);
+        return httpResponseUtil.GetBody(result);
+    }
+
+    public async ValueTask<string> HandleSpin(string url, EmptyRequestData info, MongoId sessionId)
+    {
+        logger.Info($"[BattlePass] {SpinRoute} session={sessionId}");
+        SpinResult result = await battlePassService.SpinAsync(sessionId);
         return httpResponseUtil.GetBody(result);
     }
 

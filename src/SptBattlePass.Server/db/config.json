@@ -17,6 +17,7 @@
   "trackXpMonthly": 60,
   "trackXpMonthlyBonus": 40,
   "trackCacheXp": 200,
+  "spinCost": 5,
   "catalogVersion": 3,
   "seasonThemes": {
     "2026-10": "early-wipe",

@@ -55,9 +55,13 @@ public sealed class ModConfig
     [JsonPropertyName("trackXpMonthlyBonus")]
     public int TrackXpMonthlyBonus { get; set; } = 40;
 
-    /// <summary>Pass XP after level 10 that mails one season cache.</summary>
+    /// <summary>Pass XP after the last level that mails one season cache.</summary>
     [JsonPropertyName("trackCacheXp")]
     public int TrackCacheXp { get; set; } = 200;
+
+    /// <summary>Tickets spent on one prize-wheel spin.</summary>
+    [JsonPropertyName("spinCost")]
+    public int SpinCost { get; set; } = 5;
 
     /// <summary>Bump this when shop/track/crate/challenge pools change so live profiles restock the shop.</summary>
     [JsonPropertyName("catalogVersion")]

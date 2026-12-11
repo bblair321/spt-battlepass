@@ -15,6 +15,7 @@ public static class BattlePassApi
     public const string StatusRoute = "/client/battlepass/status";
     public const string RaidEndRoute = "/client/battlepass/raidend";
     public const string BuyRoute = "/client/battlepass/buy";
+    public const string SpinRoute = "/client/battlepass/spin";
     public const string GrantRoute = "/client/battlepass/grant";
     public const string RerollRoute = "/client/battlepass/reroll";
     public const string HandoverRoute = "/client/battlepass/handover";
@@ -78,6 +79,25 @@ public static class BattlePassApi
 
         return data.ToObject<BuyResultDto>()
                ?? JsonConvert.DeserializeObject<BuyResultDto>(data.ToString());
+    }
+
+    public static async Task<SpinResultDto> SpinAsync()
+    {
+        string json = await RequestHandler.PostJsonAsync(SpinRoute, "{}");
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException("Empty battle pass spin response.");
+        }
+
+        JObject envelope = JObject.Parse(DecodeString(json));
+        JToken data = envelope["data"];
+        if (data == null || data.Type == JTokenType.Null)
+        {
+            throw new InvalidOperationException("Battle pass spin had no data field.");
+        }
+
+        return data.ToObject<SpinResultDto>()
+               ?? JsonConvert.DeserializeObject<SpinResultDto>(data.ToString());
     }
 
     public static async Task<GrantResultDto> GrantAsync()

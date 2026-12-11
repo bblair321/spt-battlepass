@@ -37,6 +37,8 @@ internal static class TarkovUi
     public static Texture2D IdleBarTex { get; private set; }
 
     private static readonly Dictionary<int, Texture2D> Cache = new Dictionary<int, Texture2D>();
+    private static readonly Dictionary<int, Font> Faces = new Dictionary<int, Font>();
+    private static bool _fontHooked;
     private static readonly string[] SeasonBanners =
     {
         "banner_woods.png",
@@ -93,40 +95,75 @@ internal static class TarkovUi
             _ready = true;
         }
 
-        if (Font != null)
+        if (!_fontHooked)
+        {
+            Font.textureRebuilt += Sharpen;
+            _fontHooked = true;
+        }
+
+        if (Font == null)
+        {
+            Font = CreateFace(15, false);
+        }
+    }
+
+    private static Font Face(int size, bool bold)
+    {
+        Ensure();
+        int key = (Mathf.Max(8, size) << 1) | (bold ? 1 : 0);
+        if (Faces.TryGetValue(key, out Font cached) && cached != null)
+        {
+            return cached;
+        }
+
+        Font created = CreateFace(size, bold);
+        return created ?? Font;
+    }
+
+    private static Font CreateFace(int size, bool bold)
+    {
+        int pixels = Mathf.Max(8, size);
+        string[] names = bold
+            ? new[] { "Segoe UI Bold", "Arial Bold", "Segoe UI", "Arial" }
+            : new[] { "Segoe UI", "Arial" };
+        Font created = Font.CreateDynamicFontFromOSFont(names, pixels);
+        if (created == null)
+        {
+            return null;
+        }
+
+        created.hideFlags = HideFlags.HideAndDontSave;
+        const string sample = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,:;/+-%'()";
+        created.RequestCharactersInTexture(sample, pixels, FontStyle.Normal);
+        if (bold && !IsBoldFace(created))
+        {
+            created.RequestCharactersInTexture(sample, pixels, FontStyle.Bold);
+        }
+
+        Sharpen(created);
+        Faces[(pixels << 1) | (bold ? 1 : 0)] = created;
+        return created;
+    }
+
+    private static bool IsBoldFace(Font font)
+    {
+        string chosen = font != null && font.fontNames != null && font.fontNames.Length > 0
+            ? font.fontNames[0]
+            : font?.name ?? "";
+        return chosen.IndexOf("Bold", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    private static void Sharpen(Font font)
+    {
+        if (font == null || font.material == null || font.material.mainTexture == null)
         {
             return;
         }
 
-        Font condensed = Font.CreateDynamicFontFromOSFont(new[] { "Bahnschrift", "Arial Narrow", "Segoe UI" }, 32);
-        string face = condensed != null && condensed.fontNames != null && condensed.fontNames.Length > 0
-            ? condensed.fontNames[0]
-            : condensed?.name ?? "";
-        if (face.IndexOf("Bahnschrift", System.StringComparison.OrdinalIgnoreCase) >= 0
-            || face.IndexOf("Narrow", System.StringComparison.OrdinalIgnoreCase) >= 0)
-        {
-            Font = condensed;
-            return;
-        }
-
-        Font[] fonts = Resources.FindObjectsOfTypeAll<Font>();
-        foreach (Font font in fonts)
-        {
-            if (font == null)
-            {
-                continue;
-            }
-
-            string name = font.name ?? "";
-            if (name.IndexOf("Bender", System.StringComparison.OrdinalIgnoreCase) >= 0
-                || name.IndexOf("consortium", System.StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                Font = font;
-                return;
-            }
-        }
-
-        Font = condensed ?? Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI" }, 32);
+        Texture texture = font.material.mainTexture;
+        texture.filterMode = FilterMode.Point;
+        texture.anisoLevel = 0;
+        texture.mipMapBias = -1f;
     }
 
     private static string BannerFor(string seasonId)
@@ -236,15 +273,17 @@ internal static class TarkovUi
 
     public static GUIStyle Label(int size, Color color, FontStyle style = FontStyle.Normal, TextAnchor align = TextAnchor.UpperLeft, bool wrap = false)
     {
+        bool bold = style == FontStyle.Bold;
+        Font face = Face(size, bold);
         var gui = new GUIStyle(GUI.skin.label)
         {
             fontSize = size,
-            fontStyle = style,
+            fontStyle = bold && !IsBoldFace(face) ? FontStyle.Bold : FontStyle.Normal,
             alignment = align,
             wordWrap = wrap,
             clipping = TextClipping.Clip,
-            font = Font,
-            padding = new RectOffset(0, 0, 1, 1),
+            font = face,
+            padding = new RectOffset(0, 0, 0, 0),
             margin = new RectOffset(0, 0, 0, 0)
         };
         gui.normal.textColor = color;
@@ -253,12 +292,13 @@ internal static class TarkovUi
 
     public static GUIStyle Button(int size, Color text, Color bg, Color hoverText, Color hoverBg)
     {
+        Font face = Face(size, true);
         var gui = new GUIStyle(GUI.skin.button)
         {
             fontSize = size,
-            fontStyle = FontStyle.Bold,
+            fontStyle = IsBoldFace(face) ? FontStyle.Normal : FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter,
-            font = Font,
+            font = face,
             border = new RectOffset(0, 0, 0, 0),
             margin = new RectOffset(0, 0, 0, 0),
             padding = new RectOffset(10, 10, 6, 6)
@@ -275,5 +315,148 @@ internal static class TarkovUi
         gui.onHover = gui.hover;
         gui.onActive = gui.active;
         return gui;
+    }
+
+    private static GUIStyle _barH;
+    private static GUIStyle _barV;
+    private static GUIStyle _barThumb;
+    private static GUIStyle _barNone;
+    private static GUIStyle _barHidden;
+    private static bool _barsReady;
+    private static bool _barsApplied;
+    private static GUIStyle _savedHThumb;
+    private static GUIStyle _savedVThumb;
+    private static GUIStyle _savedLeft;
+    private static GUIStyle _savedRight;
+    private static GUIStyle _savedUp;
+    private static GUIStyle _savedDown;
+
+    public static Vector2 Scroll(Vector2 position, bool horizontal, bool vertical, params GUILayoutOption[] options)
+    {
+        UseScrollBars();
+        return GUILayout.BeginScrollView(position, horizontal, vertical, _barH, _barV, GUIStyle.none, options);
+    }
+
+    public static Vector2 BeginHiddenScroll(Rect view, Vector2 position, Rect content)
+    {
+        UseScrollBars();
+        GUISkin skin = GUI.skin;
+        GUIStyle horizontalThumb = skin.horizontalScrollbarThumb;
+        GUIStyle verticalThumb = skin.verticalScrollbarThumb;
+        skin.horizontalScrollbarThumb = _barNone;
+        skin.verticalScrollbarThumb = _barNone;
+        Vector2 next = GUI.BeginScrollView(view, position, content, false, false, _barHidden, _barHidden);
+        skin.horizontalScrollbarThumb = horizontalThumb;
+        skin.verticalScrollbarThumb = verticalThumb;
+        return next;
+    }
+
+    public static void UseScrollBars()
+    {
+        EnsureScrollBars();
+        if (_barsApplied)
+        {
+            return;
+        }
+
+        GUISkin skin = GUI.skin;
+        _savedHThumb = skin.horizontalScrollbarThumb;
+        _savedVThumb = skin.verticalScrollbarThumb;
+        _savedLeft = skin.horizontalScrollbarLeftButton;
+        _savedRight = skin.horizontalScrollbarRightButton;
+        _savedUp = skin.verticalScrollbarUpButton;
+        _savedDown = skin.verticalScrollbarDownButton;
+        skin.horizontalScrollbarThumb = _barThumb;
+        skin.verticalScrollbarThumb = _barThumb;
+        skin.horizontalScrollbarLeftButton = _barNone;
+        skin.horizontalScrollbarRightButton = _barNone;
+        skin.verticalScrollbarUpButton = _barNone;
+        skin.verticalScrollbarDownButton = _barNone;
+        _barsApplied = true;
+    }
+
+    public static void RestoreScrollBars()
+    {
+        if (!_barsApplied)
+        {
+            return;
+        }
+
+        GUISkin skin = GUI.skin;
+        skin.horizontalScrollbarThumb = _savedHThumb;
+        skin.verticalScrollbarThumb = _savedVThumb;
+        skin.horizontalScrollbarLeftButton = _savedLeft;
+        skin.horizontalScrollbarRightButton = _savedRight;
+        skin.verticalScrollbarUpButton = _savedUp;
+        skin.verticalScrollbarDownButton = _savedDown;
+        _barsApplied = false;
+    }
+
+    private static void EnsureScrollBars()
+    {
+        if (_barsReady)
+        {
+            return;
+        }
+
+        Ensure();
+        const float thickness = 5f;
+        Texture2D track = Tex(new Color(1f, 1f, 1f, 0.05f));
+        Texture2D thumb = Tex(new Color(0.86f, 0.86f, 0.88f, 0.55f));
+        Texture2D hot = Tex(new Color(0.96f, 0.91f, 0.8f, 0.95f));
+        _barH = new GUIStyle(GUIStyle.none)
+        {
+            fixedHeight = thickness,
+            stretchWidth = true,
+            border = new RectOffset(0, 0, 0, 0),
+            margin = new RectOffset(0, 0, 8, 0),
+            padding = new RectOffset(0, 0, 0, 0)
+        };
+        _barH.normal.background = track;
+        _barV = new GUIStyle(GUIStyle.none)
+        {
+            fixedWidth = thickness,
+            stretchHeight = true,
+            border = new RectOffset(0, 0, 0, 0),
+            margin = new RectOffset(8, 0, 0, 0),
+            padding = new RectOffset(0, 0, 0, 0)
+        };
+        _barV.normal.background = track;
+        _barThumb = new GUIStyle(GUIStyle.none)
+        {
+            stretchWidth = true,
+            stretchHeight = true,
+            border = new RectOffset(0, 0, 0, 0),
+            margin = new RectOffset(0, 0, 0, 0),
+            padding = new RectOffset(0, 0, 0, 0)
+        };
+        _barThumb.normal.background = thumb;
+        _barThumb.hover.background = hot;
+        _barThumb.active.background = hot;
+        _barThumb.onNormal = _barThumb.normal;
+        _barThumb.onHover = _barThumb.hover;
+        _barThumb.onActive = _barThumb.active;
+        _barNone = new GUIStyle(GUIStyle.none)
+        {
+            fixedWidth = 1f,
+            fixedHeight = 1f,
+            stretchWidth = false,
+            stretchHeight = false,
+            border = new RectOffset(0, 0, 0, 0),
+            margin = new RectOffset(0, 0, 0, 0),
+            padding = new RectOffset(0, 0, 0, 0)
+        };
+        _barHidden = new GUIStyle(GUIStyle.none)
+        {
+            fixedWidth = 1f,
+            fixedHeight = 1f,
+            stretchWidth = false,
+            stretchHeight = false,
+            border = new RectOffset(0, 0, 0, 0),
+            margin = new RectOffset(0, 0, 0, 0),
+            padding = new RectOffset(0, 0, 0, 0)
+        };
+        _barHidden.normal.background = Tex(new Color(0f, 0f, 0f, 0f));
+        _barsReady = true;
     }
 }

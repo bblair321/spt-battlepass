@@ -447,6 +447,45 @@ public class Plugin : BaseUnityPlugin
         _panel.SetShopNotice($"{qty}{name} sent to Messages. Collect it from the SYSTEM chat.");
     }
 
+    public void SpinWheel()
+    {
+        StartCoroutine(SpinWheelCoroutine());
+    }
+
+    private IEnumerator SpinWheelCoroutine()
+    {
+        _panel.SetBuying(true);
+        Task<SpinResultDto> task = BattlePassApi.SpinAsync();
+        while (!task.IsCompleted)
+        {
+            yield return null;
+        }
+
+        _panel.SetBuying(false);
+        if (task.IsFaulted || task.Result == null)
+        {
+            string message = task.Exception?.GetBaseException().Message ?? "Empty spin payload";
+            Log.LogError($"[BattlePass] Spin failed: {message}");
+            _panel.SetShopNotice("Spin failed: " + message);
+            yield break;
+        }
+
+        SpinResultDto result = task.Result;
+        if (result.Status != null)
+        {
+            ApplyStatus(result.Status);
+        }
+
+        if (!result.Ok)
+        {
+            SoundUtil.Play("ErrorMessage", "ButtonClick");
+            _panel.SetShopNotice(SpinErrorText(result.Error));
+            yield break;
+        }
+
+        _panel.BeginSpin(result);
+    }
+
     public void GrantTickets()
     {
         StartCoroutine(GrantTicketsCoroutine());
@@ -655,6 +694,17 @@ public class Plugin : BaseUnityPlugin
             "unknown_offer" => "That offer is no longer available.",
             "invalid_item" => "Could not create that item.",
             _ => "Purchase failed."
+        };
+    }
+
+    private static string SpinErrorText(string error)
+    {
+        return error switch
+        {
+            "insufficient_tickets" => "Not enough tickets for a spin.",
+            "empty_pool" => "The wheel has nothing to give right now.",
+            "invalid_item" => "That prize could not be mailed.",
+            _ => "Spin failed."
         };
     }
 

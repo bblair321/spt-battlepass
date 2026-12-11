@@ -373,6 +373,16 @@ internal static class BattlePassItemIcons
         else
         {
             yield return RequestGameIcon(item, templateId, false, false, slot);
+            if (IsBlank(slot.Sprite))
+            {
+                slot.Sprite = null;
+                yield return RenderSprite(item, templateId, false, 2, slot);
+            }
+        }
+
+        if (IsBlank(slot.Sprite))
+        {
+            slot.Sprite = PlateBadge(item);
         }
 
         Sprite sprite = slot.Sprite;
@@ -432,6 +442,229 @@ internal static class BattlePassItemIcons
         ExpectedTemplateId = null;
         ClaimNextRender = false;
         RestoreBakedIcons();
+    }
+
+    private static bool IsBlank(Sprite sprite)
+    {
+        return sprite == null || sprite.texture == null || IsBlank(sprite.texture, sprite.textureRect);
+    }
+
+    private static bool IsBlank(Texture2D texture)
+    {
+        return texture == null || IsBlank(texture, new Rect(0f, 0f, texture.width, texture.height));
+    }
+
+    private static bool IsBlank(Texture2D texture, Rect rect)
+    {
+        if (texture == null)
+        {
+            return true;
+        }
+
+        int x = Mathf.Clamp(Mathf.FloorToInt(rect.x), 0, texture.width - 1);
+        int y = Mathf.Clamp(Mathf.FloorToInt(rect.y), 0, texture.height - 1);
+        int width = Mathf.Clamp(Mathf.FloorToInt(rect.width), 1, texture.width - x);
+        int height = Mathf.Clamp(Mathf.FloorToInt(rect.height), 1, texture.height - y);
+        Color[] pixels;
+        try
+        {
+            pixels = texture.GetPixels(x, y, width, height);
+        }
+        catch
+        {
+            return false;
+        }
+
+        int visible = 0;
+        int step = Mathf.Max(1, pixels.Length / 4000);
+        int sampled = 0;
+        for (int i = 0; i < pixels.Length; i += step)
+        {
+            Color pixel = pixels[i];
+            sampled++;
+            if (pixel.a > 0.08f && pixel.r + pixel.g + pixel.b > 0.12f)
+            {
+                visible++;
+            }
+        }
+
+        return sampled == 0 || visible * 100 < sampled;
+    }
+
+    private static Sprite PlateBadge(Item item)
+    {
+        if (!TryArmor(item, out int armorClass, out _))
+        {
+            return null;
+        }
+
+        const int width = 96;
+        const int height = 128;
+        var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        var pixels = new Color[width * height];
+        Color plate = PlateColor(armorClass);
+        Color edge = Color.Lerp(plate, Color.black, 0.45f);
+        Color ink = armorClass >= 5 ? new Color(0.98f, 0.95f, 0.9f, 1f) : new Color(0.1f, 0.08f, 0.06f, 1f);
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                if (!InsidePlate(x, y, width, height))
+                {
+                    continue;
+                }
+
+                bool border = !InsidePlate(x, y, width, height, 5);
+                pixels[y * width + x] = border ? edge : plate;
+            }
+        }
+
+        StampDigit(pixels, width, height, Mathf.Clamp(armorClass, 0, 9), ink);
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    private static bool TryArmor(Item item, out int armorClass, out string material)
+    {
+        armorClass = 0;
+        material = "";
+        object template = item == null ? null : item.Template;
+        if (template == null)
+        {
+            return false;
+        }
+
+        Type type = template.GetType();
+        PropertyInfo classProperty = type.GetProperty("armorClass") ?? type.GetProperty("ArmorClass");
+        if (classProperty == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            object value = classProperty.GetValue(template);
+            if (value == null)
+            {
+                return false;
+            }
+
+            armorClass = Convert.ToInt32(value);
+            PropertyInfo materialProperty = type.GetProperty("ArmorMaterial");
+            material = materialProperty?.GetValue(template)?.ToString() ?? "";
+            return armorClass > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static Color PlateColor(int armorClass)
+    {
+        switch (armorClass)
+        {
+            case 2:
+                return new Color(0.75f, 0.62f, 0.28f, 1f);
+            case 3:
+                return new Color(0.36f, 0.62f, 0.34f, 1f);
+            case 4:
+                return new Color(0.3f, 0.5f, 0.78f, 1f);
+            case 5:
+                return new Color(0.58f, 0.34f, 0.72f, 1f);
+            case 6:
+                return new Color(0.75f, 0.28f, 0.24f, 1f);
+            default:
+                return new Color(0.62f, 0.58f, 0.5f, 1f);
+        }
+    }
+
+    private static bool InsidePlate(int x, int y, int width, int height, int inset = 0)
+    {
+        int left = 8 + inset;
+        int right = width - 9 - inset;
+        int bottom = 6 + inset;
+        int top = height - 7 - inset;
+        if (x < left || x > right || y < bottom || y > top)
+        {
+            return false;
+        }
+
+        int corner = 14 - inset / 2;
+        if (x < left + corner && y > top - corner && (x - left) + (top - y) < corner)
+        {
+            return false;
+        }
+
+        if (x > right - corner && y > top - corner && (right - x) + (top - y) < corner)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void StampDigit(Color[] pixels, int width, int height, int digit, Color ink)
+    {
+        string[] rows = DigitRows(digit);
+        const int scale = 6;
+        int glyphWidth = 5 * scale;
+        int glyphHeight = 7 * scale;
+        int originX = (width - glyphWidth) / 2;
+        int originY = (height - glyphHeight) / 2 - 4;
+        for (int row = 0; row < rows.Length; row++)
+        {
+            string line = rows[row];
+            for (int col = 0; col < line.Length; col++)
+            {
+                if (line[col] != '#')
+                {
+                    continue;
+                }
+
+                for (int dy = 0; dy < scale; dy++)
+                {
+                    for (int dx = 0; dx < scale; dx++)
+                    {
+                        int x = originX + col * scale + dx;
+                        int y = originY + (rows.Length - 1 - row) * scale + dy;
+                        if (x < 0 || y < 0 || x >= width || y >= height)
+                        {
+                            continue;
+                        }
+
+                        pixels[y * width + x] = ink;
+                    }
+                }
+            }
+        }
+    }
+
+    private static string[] DigitRows(int digit)
+    {
+        switch (digit)
+        {
+            case 1:
+                return new[] { ".#...", "##...", ".#...", ".#...", ".#...", ".#...", "###.." };
+            case 2:
+                return new[] { "###..", "#.#..", "..#..", ".#...", "#....", "#....", "###.." };
+            case 3:
+                return new[] { "###..", "#.#..", "..#..", ".##..", "..#..", "#.#..", "###.." };
+            case 4:
+                return new[] { "#.#..", "#.#..", "#.#..", "###..", "..#..", "..#..", "..#.." };
+            case 5:
+                return new[] { "###..", "#....", "#....", "###..", "..#..", "..#..", "###.." };
+            case 6:
+                return new[] { ".##..", "#....", "#....", "###..", "#.#..", "#.#..", "###.." };
+            default:
+                return new[] { "###..", "#.#..", "#.#..", "#.#..", "#.#..", "#.#..", "###.." };
+        }
     }
 
     private static float LongSide(Sprite sprite)
@@ -563,7 +796,9 @@ internal static class BattlePassItemIcons
                 filterMode = FilterMode.Bilinear,
                 hideFlags = HideFlags.HideAndDontSave
             };
-            if (!ImageConversion.LoadImage(texture, bytes, false) || Mathf.Max(texture.width, texture.height) < SharpMin * 0.85f)
+            if (!ImageConversion.LoadImage(texture, bytes, false)
+                || Mathf.Max(texture.width, texture.height) < SharpMin * 0.85f
+                || IsBlank(texture))
             {
                 UnityEngine.Object.Destroy(texture);
                 return null;

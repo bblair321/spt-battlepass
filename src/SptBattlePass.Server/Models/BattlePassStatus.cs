@@ -150,6 +150,24 @@ public sealed class BattlePassStatus
 
     [JsonPropertyName("cache")]
     public List<CratePreviewItem> Cache { get; set; } = [];
+
+    [JsonPropertyName("spinCost")]
+    public int SpinCost { get; set; } = 5;
+
+    [JsonPropertyName("wheel")]
+    public List<WheelWedgeStatus> Wheel { get; set; } = [];
+}
+
+public sealed class WheelWedgeStatus
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    [JsonPropertyName("label")]
+    public string Label { get; set; } = "";
+
+    [JsonPropertyName("weight")]
+    public int Weight { get; set; }
 }
 
 public sealed class BattlePassChallenges

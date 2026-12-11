@@ -33,6 +33,39 @@ public sealed class BuyResult
     public BattlePassStatus? Status { get; set; }
 }
 
+public sealed class SpinResult
+{
+    [JsonPropertyName("ok")]
+    public bool Ok { get; set; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; set; }
+
+    [JsonPropertyName("category")]
+    public string? Category { get; set; }
+
+    [JsonPropertyName("label")]
+    public string? Label { get; set; }
+
+    [JsonPropertyName("wedgeIndex")]
+    public int WedgeIndex { get; set; }
+
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
+    [JsonPropertyName("tpl")]
+    public string? Tpl { get; set; }
+
+    [JsonPropertyName("count")]
+    public int Count { get; set; }
+
+    [JsonPropertyName("preset")]
+    public bool Preset { get; set; }
+
+    [JsonPropertyName("status")]
+    public BattlePassStatus? Status { get; set; }
+}
+
 public sealed class GrantResult
 {
     [JsonPropertyName("ok")]

@@ -18,6 +18,7 @@ public class BattlePassService(
     ProfileDataService profileDataService,
     ChallengeCatalog catalog,
     ShopDelivery shopDelivery,
+    WheelPool wheel,
     SaveServer saveServer,
     ProfileHelper profileHelper,
     SPTarkov.Server.Core.Helpers.Items.ItemHelper itemHelper,
@@ -232,6 +233,80 @@ public class BattlePassService(
             Delivery = delivery,
             OfferName = offer.Name,
             Quantity = quantity,
+            Status = ToStatus(state)
+        };
+    }
+
+    public async Task<SpinResult> SpinAsync(MongoId sessionId)
+    {
+        var state = await LoadAsync(sessionId);
+        RolloverResult rollover = ApplyRollovers(state, sessionId);
+        if (rollover.Changed)
+        {
+            await SaveAsync(sessionId, state);
+        }
+
+        if (rollover.MailedCrate)
+        {
+            await saveServer.SaveProfileAsync(sessionId);
+        }
+
+        int cost = Math.Max(0, catalog.Config.SpinCost);
+        if (state.Tickets < cost)
+        {
+            return SpinFail("insufficient_tickets", state);
+        }
+
+        string monthlyKey = string.IsNullOrEmpty(state.SeasonId) ? SeasonClock.MonthlyKey(SeasonClock.UtcNow) : state.SeasonId;
+        string themeId = catalog.ThemeFor(monthlyKey).Id;
+        WheelPrize? prize = wheel.Spin(themeId);
+        if (prize == null || string.IsNullOrWhiteSpace(prize.Tpl))
+        {
+            return SpinFail("empty_pool", state);
+        }
+
+        string message = $"Battle Pass wheel: {prize.Name}. Collect this from Messages.";
+        bool mailed;
+        try
+        {
+            mailed = shopDelivery.DeliverMail(sessionId, message, [(prize.Tpl, Math.Max(1, prize.Count), prize.Preset)]);
+        }
+        catch (Exception exception)
+        {
+            logger.Error($"[BattlePass] spin mail failed: {exception.Message}");
+            mailed = false;
+        }
+
+        if (!mailed)
+        {
+            return SpinFail("invalid_item", state);
+        }
+
+        state.Tickets -= cost;
+        AddSpent(state, cost);
+        await SaveAsync(sessionId, state);
+        await saveServer.SaveProfileAsync(sessionId);
+        logger.Info($"[BattlePass] spin {prize.Category} {prize.Count}x {prize.Tpl} session={sessionId} tickets={state.Tickets}");
+        return new SpinResult
+        {
+            Ok = true,
+            Category = prize.Category,
+            Label = prize.Label,
+            WedgeIndex = prize.WedgeIndex,
+            Name = prize.Name,
+            Tpl = prize.Tpl,
+            Count = prize.Count,
+            Preset = prize.Preset,
+            Status = ToStatus(state)
+        };
+    }
+
+    private SpinResult SpinFail(string error, BattlePassProfileState state)
+    {
+        return new SpinResult
+        {
+            Ok = false,
+            Error = error,
             Status = ToStatus(state)
         };
     }
@@ -1559,6 +1634,15 @@ public class BattlePassService(
                     Tpl = item.Tpl,
                     Count = Math.Max(1, item.Count),
                     Preset = item.Preset
+                })
+                .ToList(),
+            SpinCost = Math.Max(0, catalog.Config.SpinCost),
+            Wheel = wheel.Wedges(catalog.ThemeFor(monthlyKey).Id)
+                .Select(item => new WheelWedgeStatus
+                {
+                    Id = item.Id,
+                    Label = item.Label,
+                    Weight = item.Weight
                 })
                 .ToList()
         };

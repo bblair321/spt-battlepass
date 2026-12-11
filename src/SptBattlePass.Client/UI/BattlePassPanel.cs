@@ -31,6 +31,12 @@ public sealed class BattlePassPanel
     private View _view;
     private readonly Vector2[] _viewScroll = new Vector2[6];
     private Vector2 _trackScroll;
+    private Vector2 _homeTaskScroll;
+    private Vector2 _homeRewardScroll;
+    private int _rewardScrollPinned = int.MinValue;
+    private bool _rewardDrag;
+    private Vector2 _rewardDragOrigin;
+    private float _rewardDragScroll;
     private float _openedAt;
     private string _drawError;
     private float _layoutWidth = 900f;
@@ -41,10 +47,19 @@ public sealed class BattlePassPanel
     private bool _loading = true;
     private bool _buying;
     private string _shopNotice;
-    private string _shopQuery = "";
-    private string _shopCategory = "";
-    private bool _shopAffordableOnly;
-    private readonly Dictionary<string, int> _buyQty = new Dictionary<string, int>(StringComparer.Ordinal);
+    private bool _spinning;
+    private bool _spinRevealed;
+    private float _spinFrom;
+    private float _spinTravel;
+    private float _spinStarted;
+    private float _wheelAngle;
+    private SpinResultDto _spinResult;
+    private Texture2D _wheelDisc;
+    private Texture2D _wheelHub;
+    private Texture2D _wheelPointer;
+    private Texture2D _wheelStand;
+    private string _wheelKey;
+    private bool _wheelTextBaked;
     private string _hoverTpl;
     private bool _hoverPreset;
     private string _hoverCaption;
@@ -66,17 +81,18 @@ public sealed class BattlePassPanel
     private GUIStyle _levelMarkOn;
     private GUIStyle _heroName;
     private GUIStyle _link;
-    private GUIStyle _chipOn;
-    private GUIStyle _chipOff;
     private GUIStyle _btnBuy;
     private GUIStyle _btnClose;
     private GUIStyle _stateComplete;
     private GUIStyle _stateProgress;
     private GUIStyle _stateIdle;
     private GUIStyle _cardStyle;
+    private GUIStyle _missionStyle;
+    private GUIStyle _missionName;
+    private GUIStyle _missionCount;
     private GUIStyle _need;
     private GUIStyle _notice;
-    private GUIStyle _field;
+    private GUIStyle _wedgeLabel;
     private GUIStyle _ticket;
     private GUIStyle _ticketUnit;
     private GUIStyle _centerHeader;
@@ -196,12 +212,17 @@ public sealed class BattlePassPanel
         }
 
         EnsureStyles();
+        AdvanceWheel();
         _hoverTpl = null;
         _hoverPreset = false;
         _hoverCaption = null;
         const float margin = 28f;
         const float bottom = 84f;
-        var window = new Rect(margin, margin, Screen.width - margin * 2f, Screen.height - margin - bottom);
+        var window = new Rect(
+            Mathf.Round(margin),
+            Mathf.Round(margin),
+            Mathf.Floor(Screen.width - margin * 2f),
+            Mathf.Floor(Screen.height - margin - bottom));
         _layoutWidth = window.width - 56f;
 
         Event ev = Event.current;
@@ -260,6 +281,7 @@ public sealed class BattlePassPanel
         GUI.matrix = Matrix4x4.identity;
         GUI.color = Color.white;
         GUI.depth = -2000;
+        TarkovUi.UseScrollBars();
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), TarkovUi.Tex(new Color(0f, 0f, 0f, 0.94f)));
         Texture2D scene = TarkovUi.Scene(_status?.SeasonId);
         if (scene != null)
@@ -300,15 +322,10 @@ public sealed class BattlePassPanel
         else if (_view == View.Home)
         {
             GUILayout.Space(8f);
-            DrawArenaHome(_status);
+            DrawArenaHome(_status, window.height - 16f - footer);
         }
         else
         {
-            if (_view == View.Exchange && _status.Shop != null && _status.Shop.Count > 0)
-            {
-                DrawShopFilters(_status.Shop);
-            }
-
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("BACK", _button, GUILayout.Width(90f), GUILayout.Height(30f)))
             {
@@ -329,7 +346,7 @@ public sealed class BattlePassPanel
             else
             {
                 int scrollIndex = (int)_view;
-                _viewScroll[scrollIndex] = GUILayout.BeginScrollView(_viewScroll[scrollIndex]);
+                _viewScroll[scrollIndex] = TarkovUi.Scroll(_viewScroll[scrollIndex], false, false);
                 scrollOpen = true;
                 if (_view == View.Challenges)
                 {
@@ -337,7 +354,7 @@ public sealed class BattlePassPanel
                 }
                 else if (_view == View.Exchange)
                 {
-                    DrawShop(_status.Shop);
+                    DrawWheel();
                 }
                 else if (_view == View.Season)
                 {
@@ -384,6 +401,7 @@ public sealed class BattlePassPanel
         }
         finally
         {
+            TarkovUi.RestoreScrollBars();
             GUI.matrix = previousMatrix;
             GUI.color = previousGui;
             GUI.depth = previousDepth;
@@ -470,7 +488,14 @@ public sealed class BattlePassPanel
             GUILayout.Space(8f);
         }
 
-        if (GUILayout.Button("EXCHANGE", _btnBuy, GUILayout.Width(160f), GUILayout.Height(34f)))
+        if (GUILayout.Button("SETTINGS", _button, GUILayout.Width(120f), GUILayout.Height(34f)))
+        {
+            _view = View.Settings;
+            SoundUtil.Play("ButtonClick", "TabButton");
+        }
+
+        GUILayout.Space(8f);
+        if (GUILayout.Button("WHEEL", _btnBuy, GUILayout.Width(160f), GUILayout.Height(34f)))
         {
             _view = View.Exchange;
             SoundUtil.Play("ButtonClick", "TabButton");
@@ -479,7 +504,7 @@ public sealed class BattlePassPanel
         GUILayout.EndHorizontal();
     }
 
-    private void DrawArenaHome(BattlePassStatusDto status)
+    private void DrawArenaHome(BattlePassStatusDto status, float bodyHeight)
     {
         GUILayout.BeginHorizontal();
         DrawArenaProgress(status);
@@ -488,7 +513,23 @@ public sealed class BattlePassPanel
         GUILayout.FlexibleSpace();
         DrawArenaSummary(status);
         GUILayout.EndHorizontal();
-        GUILayout.FlexibleSpace();
+        GUILayout.Space(12f);
+        float taskHeight = Mathf.Clamp(bodyHeight - 658f, 260f, 470f);
+        _homeTaskScroll = TarkovUi.Scroll(
+            _homeTaskScroll,
+            false,
+            false,
+            GUILayout.Height(taskHeight));
+        try
+        {
+            DrawChallengeBoard(status);
+        }
+        finally
+        {
+            GUILayout.EndScrollView();
+        }
+
+        GUILayout.Space(8f);
         DrawArenaCarousel(status);
     }
 
@@ -532,20 +573,6 @@ public sealed class BattlePassPanel
         GUILayout.EndVertical();
         GUILayout.EndHorizontal();
         DrawUpNext(status);
-
-        GUILayout.Space(22f);
-        int earned = CountTrackRewards(status, claimedOnly: true);
-        int rewards = CountTrackRewards(status, claimedOnly: false);
-        DrawStatLink("Rewards earned", rewards > 0 ? $"{earned} / {rewards}" : "0", View.Track);
-        DrawStatLink("Daily tasks", TaskLine(status.Challenges?.Daily), View.Challenges);
-        DrawStatLink("Weekly tasks", TaskLine(status.Challenges?.Weekly), View.Challenges);
-        DrawStatLink("Monthly tasks", TaskLine(status.Challenges?.Monthly), View.Challenges);
-        GUILayout.Space(8f);
-        if (GUILayout.Button("SETTINGS", _link, GUILayout.Width(180f), GUILayout.Height(22f)))
-        {
-            _view = View.Settings;
-        }
-
         GUILayout.EndVertical();
     }
 
@@ -668,10 +695,27 @@ public sealed class BattlePassPanel
 
         const float gap = 8f;
         const float gutter = 84f;
-        float cardWidth = (_layoutWidth - gutter - gap * count) / Mathf.Max(1, count);
+        const float cardWidth = 132f;
+        const float rowHeight = 228f;
+        float contentWidth = count * (cardWidth + gap);
+        float viewWidth = Mathf.Max(cardWidth, _layoutWidth - gutter);
+        int focus = status.TrackMaxLevel > 0 && status.TrackLevel >= status.TrackMaxLevel
+            ? count - 1
+            : Mathf.Clamp(status.TrackLevel, 0, count - 1);
+        if (_rewardScrollPinned != status.TrackLevel)
+        {
+            _homeRewardScroll.x = Mathf.Max(0f, focus * (cardWidth + gap) - (cardWidth + gap) * 2f);
+            _rewardScrollPinned = status.TrackLevel;
+        }
 
         GUILayout.BeginHorizontal();
         DrawLaneGutter();
+        Rect rewardView = GUILayoutUtility.GetRect(viewWidth, rowHeight, GUILayout.Width(viewWidth), GUILayout.Height(rowHeight));
+        float rewardMax = Mathf.Max(0f, contentWidth - (rewardView.width > 1f ? rewardView.width : viewWidth));
+        PanRewardRow(rewardView, rewardMax);
+        _homeRewardScroll = TarkovUi.BeginHiddenScroll(rewardView, _homeRewardScroll, new Rect(0f, 0f, contentWidth, rowHeight));
+        GUILayout.BeginArea(new Rect(0f, 0f, contentWidth, rowHeight));
+        GUILayout.BeginHorizontal(GUILayout.Width(contentWidth), GUILayout.MinWidth(contentWidth), GUILayout.ExpandWidth(false));
         for (int index = 0; index < count; index++)
         {
             GUILayout.Space(gap);
@@ -688,11 +732,51 @@ public sealed class BattlePassPanel
         }
 
         GUILayout.EndHorizontal();
+        GUILayout.EndArea();
+        GUI.EndScrollView();
+        GUILayout.EndHorizontal();
+    }
+
+    private void PanRewardRow(Rect view, float maxScroll)
+    {
+        Event e = Event.current;
+        if (e == null)
+        {
+            return;
+        }
+
+        if (e.type == EventType.ScrollWheel && view.Contains(e.mousePosition))
+        {
+            float delta = Mathf.Abs(e.delta.x) > Mathf.Abs(e.delta.y) ? e.delta.x : e.delta.y;
+            _homeRewardScroll.x = Mathf.Clamp(_homeRewardScroll.x + delta * 42f, 0f, maxScroll);
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.MouseDown && e.button == 0 && view.Contains(e.mousePosition))
+        {
+            _rewardDrag = true;
+            _rewardDragOrigin = e.mousePosition;
+            _rewardDragScroll = _homeRewardScroll.x;
+            return;
+        }
+
+        if (e.type == EventType.MouseDrag && e.button == 0 && _rewardDrag)
+        {
+            _homeRewardScroll.x = Mathf.Clamp(_rewardDragScroll + (_rewardDragOrigin.x - e.mousePosition.x), 0f, maxScroll);
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.MouseUp && e.button == 0)
+        {
+            _rewardDrag = false;
+        }
     }
 
     private void DrawArenaCard(TrackTierStatusDto tier, bool current, float width)
     {
-        GUILayout.BeginVertical(GUILayout.Width(width));
+        GUILayout.BeginVertical(GUILayout.Width(width), GUILayout.MinWidth(width), GUILayout.MaxWidth(width), GUILayout.ExpandWidth(false));
         GUILayout.Label(tier.Level.ToString(), current ? _levelMarkOn : _levelMark);
         GUILayout.BeginVertical(_cardStyle, GUILayout.Width(width));
         DrawRewardSlot(tier.Premium, tier.Reached && tier.Premium != null && !tier.Premium.Locked, true, false);
@@ -814,7 +898,7 @@ public sealed class BattlePassPanel
 
     private void DrawArenaCacheCard(BattlePassStatusDto status, bool current, float width)
     {
-        GUILayout.BeginVertical(GUILayout.Width(width));
+        GUILayout.BeginVertical(GUILayout.Width(width), GUILayout.MinWidth(width), GUILayout.MaxWidth(width), GUILayout.ExpandWidth(false));
         GUILayout.Label("CACHE", current ? _levelMarkOn : _levelMark);
         GUILayout.BeginVertical(_cardStyle, GUILayout.Width(width));
         Color previous = GUI.color;
@@ -1070,7 +1154,7 @@ public sealed class BattlePassPanel
             case View.Track:
                 return "TRACK";
             case View.Exchange:
-                return "EXCHANGE";
+                return "WHEEL";
             case View.Season:
                 return "SEASON";
             case View.Settings:
@@ -1279,7 +1363,7 @@ public sealed class BattlePassPanel
         int nodes = tiers.Count + (max > 0 ? 1 : 0);
         float contentWidth = nodes * nodeWidth + Math.Max(0, nodes - 1) * 8f;
         bool cacheCurrent = max > 0 && level >= max;
-        _trackScroll = GUILayout.BeginScrollView(_trackScroll, false, false, GUILayout.Height(nodeHeight + 22f));
+        _trackScroll = TarkovUi.Scroll(_trackScroll, false, false, GUILayout.Height(nodeHeight + 22f));
         GUILayout.BeginHorizontal(GUILayout.Width(Mathf.Max(contentWidth, _layoutWidth)), GUILayout.Height(nodeHeight));
         for (int i = 0; i < tiers.Count; i++)
         {
@@ -1336,7 +1420,8 @@ public sealed class BattlePassPanel
 
         GUILayout.BeginVertical(_cardStyle, GUILayout.Width(width), GUILayout.Height(height));
         GUILayout.Label("CACHE", _centerHeader);
-        GUILayout.Label(current ? "NOW" : "AFTER 10", _centerSmall);
+        int max = Math.Max(0, status?.TrackMaxLevel ?? 0);
+        GUILayout.Label(current ? "NOW" : max > 0 ? $"AFTER {max}" : "LATER", _centerSmall);
         GUILayout.Space(8f);
         if (current && status.TrackXpForLevel > 0)
         {
@@ -1347,7 +1432,7 @@ public sealed class BattlePassPanel
         }
         else
         {
-            GUILayout.Label("Opens after level 10.", _smallWrap);
+            GUILayout.Label(max > 0 ? $"Opens after level {max}." : "Opens after the last level.", _smallWrap);
         }
 
         GUILayout.Space(8f);
@@ -1634,7 +1719,7 @@ public sealed class BattlePassPanel
 
     private void DrawChallengeBoard(BattlePassStatusDto status)
     {
-        const float gap = 8f;
+        const float gap = 16f;
         float width = Mathf.Floor((_layoutWidth - gap * 2f) / 3f);
         GUILayout.BeginHorizontal();
         DrawChallengeGroup("DAILY", status.Challenges?.Daily, "daily", status.XpDaily, width);
@@ -1649,16 +1734,19 @@ public sealed class BattlePassPanel
     {
         int done = CountCompleted(challenges);
         int total = challenges?.Count ?? 0;
-        GUILayout.BeginVertical(GUILayout.Width(width));
-        GUILayout.Label(total > 0 ? $"{title}  {done} / {total}" : title, _header);
         string expiry = FormatExpiry(challenges);
+        GUILayout.BeginVertical(GUILayout.Width(width));
+        GUILayout.BeginHorizontal(GUILayout.Width(width));
+        GUILayout.Label(total > 0 ? $"{title}   {done} / {total}" : title, _header);
+        GUILayout.FlexibleSpace();
         if (!string.IsNullOrEmpty(expiry))
         {
-            GUILayout.Label(expiry, _small);
+            GUILayout.Label(expiry, _small, GUILayout.Height(22f));
         }
 
+        GUILayout.EndHorizontal();
+        GUILayout.Space(8f);
         DrawRerollButton(rerollBucket, challenges);
-        GUILayout.Space(6f);
         if (challenges == null || challenges.Count == 0)
         {
             GUILayout.Label("No challenges in this set.", _small);
@@ -1666,95 +1754,116 @@ public sealed class BattlePassPanel
             return;
         }
 
+        bool first = true;
         foreach (BattlePassChallengeDto challenge in challenges
                      .OrderBy(item => BattlePassSettings.IsPinned(item) ? 0 : 1)
                      .ThenBy(item => StateRank(ResolveState(item)))
                      .ThenBy(item => item.Name ?? ""))
         {
+            if (!first)
+            {
+                GUILayout.Space(12f);
+            }
+
+            first = false;
             string state = ResolveState(challenge);
             Color previousColor = GUI.color;
             if (state == "complete")
             {
                 GUI.color = new Color(1f, 1f, 1f, 0.55f);
-                GUILayout.BeginHorizontal(_cardStyle);
-                GUILayout.Label(challenge.Name, _header, GUILayout.Height(22f), GUILayout.MaxWidth(Mathf.Max(80f, width - 130f)));
-                GUILayout.FlexibleSpace();
-                GUILayout.Label(StateLabel(state), StateStyle(state), GUILayout.Height(22f));
-                GUILayout.EndHorizontal();
-                PaintCardAccent(state);
-                GUI.color = previousColor;
-                GUILayout.Space(4f);
-                continue;
             }
 
-            GUILayout.BeginHorizontal(_cardStyle);
-            GUILayout.BeginVertical();
-            GUILayout.Label(challenge.Name, _body);
+            GUILayout.BeginVertical(_missionStyle, GUILayout.Width(width));
+            float nameWidth = Mathf.Max(80f, width - (state == "complete" ? 150f : 120f));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(challenge.Name ?? "Challenge", _missionName, GUILayout.Width(nameWidth));
+            GUILayout.FlexibleSpace();
+            if (state == "complete")
+            {
+                GUILayout.Label("COMPLETE", _stateComplete, GUILayout.Width(96f));
+            }
+            else
+            {
+                GUILayout.Label($"{challenge.Progress} / {challenge.Target}", _missionCount, GUILayout.Width(72f));
+            }
+
+            GUILayout.EndHorizontal();
             if (RaidProgress.IsAccountChallenge(challenge))
             {
+                GUILayout.Space(4f);
                 GUILayout.Label("ACCOUNT", _account);
             }
 
             if (!string.IsNullOrEmpty(challenge.Description))
             {
+                GUILayout.Space(6f);
                 GUILayout.Label(challenge.Description, _smallWrap);
             }
 
-            GUILayout.Space(4f);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"{challenge.Progress} / {challenge.Target}", _small);
-            GUILayout.FlexibleSpace();
-            GUILayout.Label(StateLabel(state), StateStyle(state));
-            GUILayout.EndHorizontal();
-            DrawProgress(challenge.Progress, challenge.Target, state);
-            GUILayout.Space(4f);
-            GUILayout.BeginHorizontal();
-            bool pinned = BattlePassSettings.IsPinned(challenge);
-            if (GUILayout.Button(pinned ? "PINNED" : "PIN", pinned ? _tabOn : _button, GUILayout.Width(76f), GUILayout.Height(26f)))
+            if (state != "complete")
             {
-                BattlePassSettings.TogglePin(challenge);
-                SoundUtil.Play("ButtonClick", "TabButton");
-            }
-
-            GUILayout.FlexibleSpace();
-            if (challenge.Type == "HandOver")
-            {
-                GUI.enabled = !_buying;
-                if (GUILayout.Button("TURN IN", _btnBuy, GUILayout.Width(84f), GUILayout.Height(26f)))
+                GUILayout.Space(12f);
+                DrawProgress(challenge.Progress, challenge.Target, state, 8f);
+                GUILayout.Space(12f);
+                GUILayout.BeginHorizontal();
+                bool pinned = BattlePassSettings.IsPinned(challenge);
+                if (GUILayout.Button(pinned ? "PINNED" : "PIN", pinned ? _tabOn : _button, GUILayout.Width(84f), GUILayout.Height(28f)))
                 {
-                    Plugin.Instance.Handover(challenge.InstanceId);
+                    BattlePassSettings.TogglePin(challenge);
+                    SoundUtil.Play("ButtonClick", "TabButton");
                 }
 
-                GUI.enabled = true;
-                GUILayout.Space(6f);
-            }
+                if (challenge.Type == "HandOver")
+                {
+                    GUILayout.Space(8f);
+                    GUI.enabled = !_buying;
+                    if (GUILayout.Button("TURN IN", _btnBuy, GUILayout.Width(96f), GUILayout.Height(28f)))
+                    {
+                        Plugin.Instance.Handover(challenge.InstanceId);
+                    }
 
-            if (challenge.TicketReward > 0)
+                    GUI.enabled = true;
+                }
+
+                GUILayout.FlexibleSpace();
+                DrawChallengeReward(challenge, xp);
+                GUILayout.EndHorizontal();
+            }
+            else if (challenge.TicketReward > 0 || xp > 0)
             {
-                TicketArt.DrawLayout(16f);
-                GUILayout.Space(4f);
+                GUILayout.Space(8f);
+                GUILayout.BeginHorizontal();
+                GUILayout.FlexibleSpace();
+                DrawChallengeReward(challenge, xp);
+                GUILayout.EndHorizontal();
             }
 
-            string reward = challenge.TicketReward > 0 ? $"+{challenge.TicketReward}" : "";
-            if (xp > 0)
-            {
-                reward = string.IsNullOrEmpty(reward) ? $"+{xp} XP" : reward + $"  ·  +{xp} XP";
-            }
-
-            if (!string.IsNullOrEmpty(reward))
-            {
-                GUILayout.Label(reward, _small, GUILayout.Height(26f));
-            }
-
-            GUILayout.EndHorizontal();
             GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
             PaintCardAccent(state);
             GUI.color = previousColor;
-            GUILayout.Space(6f);
         }
 
         GUILayout.EndVertical();
+    }
+
+    private void DrawChallengeReward(BattlePassChallengeDto challenge, int xp)
+    {
+        if (challenge.TicketReward > 0)
+        {
+            TicketArt.DrawLayout(16f);
+            GUILayout.Space(6f);
+            GUILayout.Label($"+{challenge.TicketReward}", _small, GUILayout.Height(28f));
+        }
+
+        if (xp > 0)
+        {
+            if (challenge.TicketReward > 0)
+            {
+                GUILayout.Space(8f);
+            }
+
+            GUILayout.Label($"+{xp} XP", _small, GUILayout.Height(28f));
+        }
     }
 
     private void DrawRerollButton(string bucket, List<BattlePassChallengeDto> challenges)
@@ -1886,7 +1995,7 @@ public sealed class BattlePassPanel
         return $"{Math.Max(1, Math.Floor(left.TotalMinutes))}m left";
     }
 
-    private void DrawProgress(int progress, int target, string state)
+    private void DrawProgress(int progress, int target, string state, float height = 6f)
     {
         float fraction = target <= 0 ? 0f : Mathf.Clamp01(progress / (float)target);
         Texture2D fill = state switch
@@ -1895,7 +2004,7 @@ public sealed class BattlePassPanel
             "in_progress" => _barFill,
             _ => _barIdle
         };
-        Rect bar = GUILayoutUtility.GetRect(1f, 6f, GUILayout.ExpandWidth(true));
+        Rect bar = GUILayoutUtility.GetRect(1f, height, GUILayout.ExpandWidth(true), GUILayout.Height(height));
         GUI.DrawTexture(bar, _barBg);
         if (fraction > 0f)
         {
@@ -1903,304 +2012,403 @@ public sealed class BattlePassPanel
         }
     }
 
-    private void DrawShop(List<BattlePassShopOfferDto> shop)
+    public void BeginSpin(SpinResultDto result)
     {
-        if (shop == null || shop.Count == 0)
+        _spinResult = result;
+        _spinRevealed = false;
+        _spinning = true;
+        _spinStarted = Time.unscaledTime;
+        _spinFrom = _wheelAngle;
+        int count = Math.Max(1, _status?.Wheel?.Count ?? 1);
+        int index = Mathf.Clamp(result?.WedgeIndex ?? 0, 0, count - 1);
+        float slice = 360f / count;
+        float desired = -((index + 0.5f) * slice);
+        float delta = Mathf.Repeat(desired - Mathf.Repeat(_wheelAngle, 360f), 360f);
+        _spinTravel = delta + 360f * 5f;
+        if (!string.IsNullOrEmpty(result?.Tpl))
         {
-            GUILayout.Label("The exchange is empty.", _body);
+            BattlePassItemIcons.Request(result.Tpl, result.Preset, true);
+        }
+    }
+
+    private void AdvanceWheel()
+    {
+        if (!_spinning)
+        {
             return;
         }
 
-        int tickets = _status?.Tickets ?? 0;
-        List<BattlePassShopOfferDto> filtered = shop.Where(offer => OfferMatches(offer, tickets)).ToList();
-        if (filtered.Count == 0)
+        float t = Mathf.Clamp01((Time.unscaledTime - _spinStarted) / 3.4f);
+        float eased = 1f - Mathf.Pow(1f - t, 3f);
+        _wheelAngle = _spinFrom + _spinTravel * eased;
+        if (t < 1f)
         {
-            GUILayout.Label("No offers match that search.", _body);
+            return;
+        }
+
+        _spinning = false;
+        _spinRevealed = true;
+        _wheelAngle = _spinFrom + _spinTravel;
+        string name = string.IsNullOrEmpty(_spinResult?.Name) ? "Prize" : _spinResult.Name;
+        _shopNotice = name + " sent to Messages. Collect it from the SYSTEM chat.";
+        SoundUtil.Play("QuestTurnedIn", "InsuranceItemReturnedToStash", "Ready");
+    }
+
+    private void DrawWheel()
+    {
+        List<WheelWedgeDto> wedges = _status?.Wheel;
+        if (!string.IsNullOrEmpty(_shopNotice))
+        {
+            GUILayout.Label(_shopNotice, _notice);
             GUILayout.Space(8f);
-            if (GUILayout.Button("CLEAR FILTERS", _button, GUILayout.Width(160f), GUILayout.Height(32f)))
+        }
+
+        if (wedges == null || wedges.Count == 0)
+        {
+            GUILayout.Label("The wheel is empty until the server finishes loading items.", _body);
+            return;
+        }
+
+        int cost = _status.SpinCost > 0 ? _status.SpinCost : 5;
+        int tickets = _status.Tickets;
+        EnsureWheelDisc(wedges);
+
+        const float diameter = 460f;
+        const float standHeight = 72f;
+        float block = 16f + diameter + standHeight;
+        Rect area = GUILayoutUtility.GetRect(10f, block, GUILayout.ExpandWidth(true), GUILayout.Height(block));
+        Vector2 center = new Vector2(area.x + area.width * 0.5f, area.y + 16f + diameter * 0.5f);
+        var wheelRect = new Rect(center.x - diameter * 0.5f, center.y - diameter * 0.5f, diameter, diameter);
+        int count = wedges.Count;
+        float slice = 360f / count;
+        float standWidth = diameter * 0.46f;
+        var stand = new Rect(center.x - standWidth * 0.5f, center.y + diameter * 0.5f - 28f, standWidth, standHeight);
+        if (_wheelStand != null)
+        {
+            GUI.DrawTexture(stand, _wheelStand);
+        }
+
+        Matrix4x4 saved = GUI.matrix;
+        GUIUtility.RotateAroundPivot(_wheelAngle, center);
+        if (_wheelDisc != null)
+        {
+            GUI.DrawTexture(wheelRect, _wheelDisc);
+        }
+
+        GUI.matrix = saved;
+        float labelRadius = diameter * 0.36f;
+        for (int i = 0; i < count; i++)
+        {
+            float deg = _wheelAngle + (i + 0.5f) * slice - 90f;
+            float rad = deg * Mathf.Deg2Rad;
+            Vector2 pos = center + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * labelRadius;
+            string label = string.IsNullOrEmpty(wedges[i].Label) ? wedges[i].Id : wedges[i].Label;
+            bool light = i % 2 == 0;
+            var text = new Rect(pos.x - 52f, pos.y - 11f, 104f, 22f);
+            Color previous = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, light ? 0.28f : 0.45f);
+            GUI.Label(new Rect(text.x + 1f, text.y + 1f, text.width, text.height), label, _wedgeLabel);
+            GUI.color = light
+                ? new Color(0.32f, 0.08f, 0.06f, 1f)
+                : new Color(0.98f, 0.95f, 0.88f, 1f);
+            GUI.Label(text, label, _wedgeLabel);
+            GUI.color = previous;
+        }
+
+        float hubSize = diameter * 0.16f;
+        if (_wheelHub != null)
+        {
+            GUI.DrawTexture(new Rect(center.x - hubSize * 0.5f, center.y - hubSize * 0.5f, hubSize, hubSize), _wheelHub);
+        }
+
+        if (_wheelPointer != null)
+        {
+            const float pointerWidth = 34f;
+            const float pointerHeight = 28f;
+            GUI.DrawTexture(
+                new Rect(center.x - pointerWidth * 0.5f, center.y - diameter * 0.5f - pointerHeight * 0.42f, pointerWidth, pointerHeight),
+                _wheelPointer);
+        }
+
+        if (_spinRevealed && _spinResult != null && !string.IsNullOrEmpty(_spinResult.Name))
+        {
+            GUILayout.Space(6f);
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            if (!string.IsNullOrEmpty(_spinResult.Tpl))
             {
-                ClearShopFilters();
-                SoundUtil.Play("ButtonClick", "TabButton");
+                DrawItemIcon(_spinResult.Tpl, 56f, Color.white, _spinResult.Name, true, _spinResult.Preset);
+                GUILayout.Space(12f);
             }
 
+            GUILayout.BeginVertical(GUILayout.Width(340f));
+            GUILayout.Space(6f);
+            string qty = _spinResult.Count > 1 ? _spinResult.Count + "x " : "";
+            GUILayout.Label(qty + _spinResult.Name, _header);
+            GUILayout.Label("Sent to Messages", _small);
+            GUILayout.EndVertical();
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+
+        GUILayout.Space(12f);
+        GUILayout.BeginHorizontal();
+        GUILayout.FlexibleSpace();
+        bool canSpin = !_spinning && !_buying && tickets >= cost;
+        GUI.enabled = canSpin;
+        string caption = _spinning || _buying ? "SPINNING" : "SPIN   " + cost + " TICKETS";
+        if (GUILayout.Button(caption, _btnBuy, GUILayout.Width(240f), GUILayout.Height(40f)))
+        {
+            SoundUtil.Play("ButtonClick", "TabButton");
+            Plugin.Instance.SpinWheel();
+        }
+
+        GUI.enabled = true;
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+        if (!_spinning && tickets < cost)
+        {
+            GUILayout.Space(6f);
+            GUILayout.Label("Need " + cost + " tickets.", _centerSmall);
+        }
+    }
+
+    private void EnsureWheelDisc(List<WheelWedgeDto> wedges)
+    {
+        string key = wedges.Count.ToString();
+        for (int i = 0; i < wedges.Count; i++)
+        {
+            key += "|" + wedges[i].Id;
+        }
+
+        if (_wheelDisc != null && key == _wheelKey)
+        {
             return;
         }
 
-        if (filtered.Count != shop.Count)
+        if (_wheelDisc != null)
         {
-            GUILayout.Label($"{filtered.Count} of {shop.Count} offers", _small);
-            GUILayout.Space(6f);
+            UnityEngine.Object.Destroy(_wheelDisc);
         }
 
-        foreach (var group in filtered
-                     .GroupBy(offer => string.IsNullOrEmpty(offer.Category) ? "other" : offer.Category)
-                     .OrderBy(group => CategoryOrder(group.Key)))
+        var labels = new string[wedges.Count];
+        for (int i = 0; i < wedges.Count; i++)
         {
-            GUILayout.Label(CategoryLabel(group.Key), _header);
-            GUILayout.Space(4f);
-            List<BattlePassShopOfferDto> offers = group.OrderBy(item => item.Price).ThenBy(item => item.Name).ToList();
-            float column = Mathf.Max(260f, Mathf.Floor((_layoutWidth - 24f) * 0.5f));
-            for (int i = 0; i < offers.Count; i += 2)
+            labels[i] = string.IsNullOrEmpty(wedges[i].Label) ? wedges[i].Id : wedges[i].Label;
+        }
+
+        _wheelDisc = BuildWheelDisc(wedges.Count, labels, _wedgeLabel != null ? _wedgeLabel.font : null, out _wheelTextBaked);
+        _wheelKey = key;
+        if (_wheelHub == null)
+        {
+            _wheelHub = HubTex();
+        }
+
+        if (_wheelPointer == null)
+        {
+            _wheelPointer = PointerTex();
+        }
+
+        if (_wheelStand == null)
+        {
+            _wheelStand = StandTex();
+        }
+    }
+
+    private static Texture2D BuildWheelDisc(int count, string[] labels, Font font, out bool labeled)
+    {
+        const int size = 640;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[size * size];
+        float cx = (size - 1) * 0.5f;
+        float outer = cx - 1.5f;
+        const float rim = 28f;
+        const float gold = 4f;
+        float hub = size * 0.075f;
+        float slice = 360f / Math.Max(1, count);
+        Color cream = new Color(0.95f, 0.89f, 0.76f, 1f);
+        Color red = new Color(0.73f, 0.13f, 0.12f, 1f);
+        Color goldColor = new Color(0.86f, 0.68f, 0.28f, 1f);
+        Color navy = new Color(0.07f, 0.13f, 0.22f, 1f);
+        Color stud = new Color(0.96f, 0.86f, 0.52f, 1f);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
             {
-                GUILayout.BeginHorizontal();
-                DrawShopOffer(offers[i], tickets, column);
-                GUILayout.Space(8f);
-                if (i + 1 < offers.Count)
+                float tx = x - cx;
+                float ty = y - cx;
+                float dist = Mathf.Sqrt(tx * tx + ty * ty);
+                if (dist > outer + 0.75f || dist < hub)
                 {
-                    DrawShopOffer(offers[i + 1], tickets, column);
+                    continue;
+                }
+
+                float screenDeg = Mathf.Atan2(-ty, tx) * Mathf.Rad2Deg;
+                float rel = Mathf.Repeat(screenDeg + 90f, 360f);
+                int index = Mathf.Clamp(Mathf.FloorToInt(rel / slice), 0, count - 1);
+                float into = rel - index * slice;
+                float spoke = Mathf.Min(into, slice - into) * Mathf.Deg2Rad * dist;
+                Color color;
+                if (dist >= outer - gold)
+                {
+                    color = goldColor;
+                }
+                else if (dist >= outer - rim)
+                {
+                    color = navy;
+                    float mid = outer - rim * 0.55f;
+                    if (Mathf.Abs(dist - mid) <= 4.5f && spoke <= 5.5f)
+                    {
+                        color = stud;
+                    }
+                }
+                else if (dist >= outer - rim - gold)
+                {
+                    color = goldColor;
                 }
                 else
                 {
-                    GUILayout.Space(column);
+                    bool light = index % 2 == 0;
+                    color = light ? cream : red;
+                    if (spoke < 1.6f)
+                    {
+                        color = Color.Lerp(color, new Color(0.12f, 0.05f, 0.04f, 1f), 0.55f);
+                    }
+
+                    float face = Mathf.InverseLerp(hub, outer - rim - gold, dist);
+                    color = Color.Lerp(color * 0.86f, color, face);
+                    color.a = 1f;
                 }
 
-                GUILayout.EndHorizontal();
-                GUILayout.Space(6f);
+                float edge = Mathf.Clamp01(outer + 0.75f - dist);
+                color.a *= edge;
+                pixels[y * size + x] = color;
+            }
+        }
+
+        labeled = false;
+        tex.SetPixels(pixels);
+        tex.Apply(false);
+        return tex;
+    }
+
+    private static Texture2D HubTex()
+    {
+        const int size = 128;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[size * size];
+        float cx = (size - 1) * 0.5f;
+        float radius = cx - 1f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dist = Vector2.Distance(new Vector2(x, y), new Vector2(cx, cx));
+                if (dist > radius)
+                {
+                    continue;
+                }
+
+                float t = dist / radius;
+                Color color = Color.Lerp(new Color(1f, 0.95f, 0.72f, 1f), new Color(0.78f, 0.55f, 0.16f, 1f), t);
+                if (t > 0.78f)
+                {
+                    color = new Color(0.55f, 0.36f, 0.1f, 1f);
+                }
+
+                color.a = Mathf.Clamp01(radius - dist);
+                pixels[y * size + x] = color;
+            }
+        }
+
+        tex.SetPixels(pixels);
+        tex.Apply(false);
+        return tex;
+    }
+
+    private static Texture2D PointerTex()
+    {
+        const int width = 48;
+        const int height = 40;
+        var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[width * height];
+        Color gold = new Color(0.96f, 0.84f, 0.42f, 1f);
+        float mid = (width - 1) * 0.5f;
+        for (int y = 0; y < height; y++)
+        {
+            float t = y / (float)(height - 1);
+            float half = Mathf.Lerp(1.2f, width * 0.42f, t);
+            for (int x = 0; x < width; x++)
+            {
+                if (Mathf.Abs(x - mid) <= half)
+                {
+                    pixels[y * width + x] = gold;
+                }
+            }
+        }
+
+        tex.SetPixels(pixels);
+        tex.Apply(false);
+        return tex;
+    }
+
+    private static Texture2D StandTex()
+    {
+        const int width = 256;
+        const int height = 112;
+        var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color[width * height];
+        Color body = new Color(0.07f, 0.12f, 0.2f, 1f);
+        Color edge = new Color(0.86f, 0.68f, 0.28f, 1f);
+        float mid = (width - 1) * 0.5f;
+        int foot = 28;
+        for (int y = 0; y < height; y++)
+        {
+            float half;
+            if (y < foot)
+            {
+                half = width * 0.48f;
+            }
+            else
+            {
+                float t = (y - foot) / (float)(height - foot - 1);
+                half = Mathf.Lerp(width * 0.34f, width * 0.13f, t);
             }
 
-            GUILayout.Space(8f);
-        }
-
-        GUILayout.Space(8f);
-        GUILayout.Label("Purchases are sent to Messages (SYSTEM). Collect them into stash from there.", _small);
-    }
-
-    private void DrawShopOffer(BattlePassShopOfferDto offer, int tickets, float width)
-    {
-        bool soldOut = offer.StockRemaining != null && offer.StockRemaining <= 0;
-        bool canAfford = tickets >= offer.Price;
-        bool canBuy = !_buying && !soldOut && canAfford;
-        string stock = offer.StockRemaining == null ? "unlimited" : $"{offer.StockRemaining} left";
-        Color iconTint = soldOut ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
-
-        GUILayout.BeginVertical(_cardStyle, GUILayout.Width(width));
-        GUILayout.BeginHorizontal();
-        DrawItemIcon(offer.Tpl, 52f, iconTint, offer.Name, true, offer.Preset);
-        GUILayout.Space(8f);
-        GUILayout.BeginVertical();
-        GUILayout.Label(offer.Name, _body);
-        string meta = offer.Preset
-            ? "Default build  ·  assembled"
-            : $"{offer.Count}x  ·  {stock}";
-        GUILayout.Label(meta, _small);
-        if (soldOut)
-        {
-            GUILayout.Label("Sold out this season.", _need);
-        }
-        else if (!canAfford)
-        {
-            GUILayout.Label($"{offer.Price - tickets} short", _need);
-        }
-
-        GUILayout.EndVertical();
-        GUILayout.EndHorizontal();
-        GUILayout.Space(6f);
-        GUILayout.BeginHorizontal();
-        TicketArt.DrawLayout(20f);
-        GUILayout.Space(6f);
-        GUILayout.Label(offer.Price.ToString("N0"), _header, GUILayout.Height(20f));
-        GUILayout.FlexibleSpace();
-        int qty = BuyQuantity(offer, tickets);
-        int maxQty = MaxBuyQuantity(offer, tickets);
-        GUI.enabled = canBuy && maxQty > 1;
-        if (GUILayout.Button("−", _button, GUILayout.Width(28f), GUILayout.Height(32f)))
-        {
-            _buyQty[offer.Id ?? ""] = Math.Max(1, qty - 1);
-            SoundUtil.Play("ButtonClick", "TabButton");
-        }
-
-        GUI.enabled = true;
-        GUILayout.Label(qty.ToString(), _body, GUILayout.Width(22f), GUILayout.Height(32f));
-        GUI.enabled = canBuy && qty < maxQty;
-        if (GUILayout.Button("+", _button, GUILayout.Width(28f), GUILayout.Height(32f)))
-        {
-            _buyQty[offer.Id ?? ""] = Math.Min(maxQty, qty + 1);
-            SoundUtil.Play("ButtonClick", "TabButton");
-        }
-
-        GUI.enabled = canBuy;
-        string buyLabel = soldOut ? "SOLD OUT" : qty > 1 ? $"BUY {qty}" : "BUY";
-        if (GUILayout.Button(buyLabel, soldOut ? _button : _btnBuy, GUILayout.Width(90f), GUILayout.Height(32f)))
-        {
-            Plugin.Instance.BuyOffer(offer.Id, qty);
-        }
-
-        GUI.enabled = true;
-        GUILayout.EndHorizontal();
-        GUILayout.EndVertical();
-    }
-
-    private void DrawShopFilters(List<BattlePassShopOfferDto> shop)
-    {
-        GUILayout.BeginHorizontal();
-        GUILayout.Label("Search", _small, GUILayout.Width(64f));
-        string nextQuery = GUILayout.TextField(_shopQuery ?? "", _field, GUILayout.Height(30f), GUILayout.ExpandWidth(true));
-        if (nextQuery != _shopQuery)
-        {
-            _shopQuery = nextQuery;
-            _viewScroll[(int)View.Exchange] = Vector2.zero;
-        }
-
-        bool filtering = ShopFiltersActive();
-        GUI.enabled = filtering;
-        if (GUILayout.Button("CLEAR", _button, GUILayout.Width(80f), GUILayout.Height(30f)))
-        {
-            ClearShopFilters();
-            SoundUtil.Play("ButtonClick", "TabButton");
-        }
-
-        GUI.enabled = true;
-        DrawShopChip("CAN AFFORD", _shopAffordableOnly, () =>
-        {
-            _shopAffordableOnly = !_shopAffordableOnly;
-            _viewScroll[(int)View.Exchange] = Vector2.zero;
-        });
-        GUILayout.EndHorizontal();
-        GUILayout.Space(6f);
-
-        DrawWrappedCategoryChips(shop);
-        GUILayout.Space(10f);
-    }
-
-    private void DrawWrappedCategoryChips(List<BattlePassShopOfferDto> shop)
-    {
-        var chips = new List<(string Id, string Label)> { ("", "ALL") };
-        foreach (string category in shop
-                     .Select(offer => string.IsNullOrEmpty(offer.Category) ? "other" : offer.Category)
-                     .Distinct()
-                     .OrderBy(CategoryOrder))
-        {
-            chips.Add((category, CategoryLabel(category)));
-        }
-
-        GUILayout.BeginHorizontal();
-        float used = 0f;
-        foreach ((string id, string label) in chips)
-        {
-            float width = Mathf.Clamp(_chipOff.CalcSize(new GUIContent(label)).x + 28f, 64f, 180f);
-            if (used > 0f && used + width > _layoutWidth)
+            for (int x = 0; x < width; x++)
             {
-                GUILayout.EndHorizontal();
-                GUILayout.Space(4f);
-                GUILayout.BeginHorizontal();
-                used = 0f;
+                float d = Mathf.Abs(x - mid);
+                if (d > half)
+                {
+                    continue;
+                }
+
+                Color color = d > half - 2.5f || y < 3 || (y >= foot && y < foot + 3) ? edge : body;
+                pixels[y * width + x] = color;
             }
-
-            bool selected = string.IsNullOrEmpty(id)
-                ? string.IsNullOrEmpty(_shopCategory)
-                : string.Equals(_shopCategory, id, StringComparison.OrdinalIgnoreCase);
-            DrawShopChip(label, selected, () =>
-            {
-                _shopCategory = string.IsNullOrEmpty(id)
-                    ? ""
-                    : string.Equals(_shopCategory, id, StringComparison.OrdinalIgnoreCase) ? "" : id;
-                _viewScroll[(int)View.Exchange] = Vector2.zero;
-            }, width);
-            used += width + 4f;
         }
 
-        GUILayout.EndHorizontal();
+        tex.SetPixels(pixels);
+        tex.Apply(false);
+        return tex;
     }
 
-    private void DrawShopChip(string label, bool selected, Action onClick, float width = 0f)
-    {
-        GUIStyle style = selected ? _chipOn : _chipOff;
-        bool clicked = width > 0f
-            ? GUILayout.Button(label, style, GUILayout.Height(28f), GUILayout.Width(width))
-            : GUILayout.Button(label, style, GUILayout.Height(28f));
-        if (clicked)
-        {
-            onClick();
-            SoundUtil.Play("ButtonClick", "TabButton");
-        }
-
-        GUILayout.Space(4f);
-    }
-
-    private bool OfferMatches(BattlePassShopOfferDto offer, int tickets)
-    {
-        if (offer == null)
-        {
-            return false;
-        }
-
-        string category = string.IsNullOrEmpty(offer.Category) ? "other" : offer.Category;
-        if (!string.IsNullOrEmpty(_shopCategory) && !string.Equals(category, _shopCategory, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        bool soldOut = offer.StockRemaining != null && offer.StockRemaining <= 0;
-        if (_shopAffordableOnly && (soldOut || tickets < offer.Price))
-        {
-            return false;
-        }
-
-        string query = (_shopQuery ?? "").Trim();
-        if (query.Length == 0)
-        {
-            return true;
-        }
-
-        return (offer.Name ?? "").IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-               || CategoryLabel(category).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-               || (offer.Id ?? "").IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-               || (offer.Preset && "preset".IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
-    }
-
-    private bool ShopFiltersActive()
-    {
-        return !string.IsNullOrWhiteSpace(_shopQuery)
-               || !string.IsNullOrEmpty(_shopCategory)
-               || _shopAffordableOnly;
-    }
-
-    private void ClearShopFilters()
-    {
-        _shopQuery = "";
-        _shopCategory = "";
-        _shopAffordableOnly = false;
-        _viewScroll[(int)View.Exchange] = Vector2.zero;
-        GUI.FocusControl(null);
-    }
-
-    private int BuyQuantity(BattlePassShopOfferDto offer, int tickets)
-    {
-        int max = MaxBuyQuantity(offer, tickets);
-        if (max < 1)
-        {
-            return 1;
-        }
-
-        string id = offer.Id ?? "";
-        if (!_buyQty.TryGetValue(id, out int qty))
-        {
-            qty = 1;
-        }
-
-        return Math.Max(1, Math.Min(max, qty));
-    }
-
-    private static int MaxBuyQuantity(BattlePassShopOfferDto offer, int tickets)
-    {
-        if (offer == null || offer.Price < 0)
-        {
-            return 1;
-        }
-
-        int max = 10;
-        if (offer.StockRemaining != null)
-        {
-            max = Math.Min(max, Math.Max(0, offer.StockRemaining.Value));
-        }
-
-        if (offer.Price > 0)
-        {
-            max = Math.Min(max, tickets / offer.Price);
-        }
-
-        return Math.Max(0, max);
-    }
 
     private void DrawCratePreview(CratePreviewDto preview, int tickets)
     {
@@ -2375,42 +2583,6 @@ public sealed class BattlePassPanel
         }
     }
 
-    private static string CategoryLabel(string category)
-    {
-        return category switch
-        {
-            "ammo" => "AMMO",
-            "medical" => "MEDICAL",
-            "provisions" => "PROVISIONS",
-            "hideout" => "HIDEOUT",
-            "barter" => "BARTER",
-            "cases" => "CASES",
-            "weapons" => "WEAPONS",
-            "armor" => "ARMOR",
-            "keys" => "KEYS",
-            "rare" => "RARE",
-            _ => category.ToUpperInvariant()
-        };
-    }
-
-    private static int CategoryOrder(string category)
-    {
-        return category switch
-        {
-            "ammo" => 0,
-            "medical" => 1,
-            "provisions" => 2,
-            "hideout" => 3,
-            "barter" => 4,
-            "cases" => 5,
-            "weapons" => 6,
-            "armor" => 7,
-            "keys" => 8,
-            "rare" => 9,
-            _ => 10
-        };
-    }
-
     private void EnsureStyles()
     {
         TarkovUi.Ensure();
@@ -2436,6 +2608,13 @@ public sealed class BattlePassPanel
             padding = new RectOffset(12, 12, 10, 10),
             margin = new RectOffset(0, 0, 0, 0)
         };
+        _missionStyle = new GUIStyle(GUI.skin.box)
+        {
+            normal = { background = TarkovUi.Tex(new Color(0.1f, 0.1f, 0.108f, 1f)) },
+            border = new RectOffset(0, 0, 0, 0),
+            padding = new RectOffset(16, 16, 14, 14),
+            margin = new RectOffset(0, 0, 0, 0)
+        };
         _accentComplete = new GUIStyle(GUIStyle.none) { normal = { background = _barComplete } };
         _accentProgress = new GUIStyle(GUIStyle.none) { normal = { background = _barFill } };
         _accentIdle = new GUIStyle(GUIStyle.none) { normal = { background = _barIdle } };
@@ -2445,6 +2624,8 @@ public sealed class BattlePassPanel
         _body = TarkovUi.Label(15, TarkovUi.Text, FontStyle.Normal, TextAnchor.UpperLeft, true);
         _small = TarkovUi.Label(13, TarkovUi.Grey);
         _smallWrap = TarkovUi.Label(13, TarkovUi.Grey, wrap: true);
+        _missionName = TarkovUi.Label(15, Color.white, FontStyle.Normal, TextAnchor.UpperLeft, true);
+        _missionCount = new GUIStyle(_small) { alignment = TextAnchor.UpperRight };
         _button = TarkovUi.Button(13, TarkovUi.Grey, TarkovUi.Btn, TarkovUi.Amber, TarkovUi.BtnHover);
         _tabOn = TarkovUi.Button(13, TarkovUi.Amber, TarkovUi.TabOn, TarkovUi.Amber, TarkovUi.BtnHover);
         _tabOff = TarkovUi.Button(13, TarkovUi.Grey, TarkovUi.Btn, TarkovUi.Amber, TarkovUi.BtnHover);
@@ -2458,8 +2639,6 @@ public sealed class BattlePassPanel
         _link = new GUIStyle(_small);
         _link.alignment = TextAnchor.MiddleLeft;
         _link.hover.textColor = TarkovUi.Amber;
-        _chipOn = TarkovUi.Button(12, TarkovUi.Amber, TarkovUi.TabOn, Color.white, TarkovUi.BtnHover);
-        _chipOff = TarkovUi.Button(12, TarkovUi.Grey, TarkovUi.Btn, TarkovUi.Amber, TarkovUi.BtnHover);
         _btnBuy = TarkovUi.Button(13, TarkovUi.Amber, TarkovUi.TabOn, Color.white, TarkovUi.BtnHover);
         _btnClose = TarkovUi.Button(13, TarkovUi.Grey, TarkovUi.Btn, Color.white, TarkovUi.CloseHover);
         _stateComplete = TarkovUi.Label(13, TarkovUi.Green, FontStyle.Bold);
@@ -2478,17 +2657,6 @@ public sealed class BattlePassPanel
         _centerReady = TarkovUi.Label(12, TarkovUi.Amber, FontStyle.Bold, TextAnchor.UpperCenter);
         _centerLocked = TarkovUi.Label(12, TarkovUi.Red, FontStyle.Bold, TextAnchor.UpperCenter);
         _account = TarkovUi.Label(11, TarkovUi.Amber, FontStyle.Bold);
-        _field = new GUIStyle(GUI.skin.textField)
-        {
-            fontSize = 15,
-            alignment = TextAnchor.MiddleLeft,
-            font = TarkovUi.Font,
-            border = new RectOffset(0, 0, 0, 0),
-            padding = new RectOffset(10, 10, 6, 6)
-        };
-        _field.normal.textColor = TarkovUi.Text;
-        _field.normal.background = TarkovUi.Tex(new Color(0.09f, 0.09f, 0.095f, 1f));
-        _field.focused.textColor = Color.white;
-        _field.focused.background = TarkovUi.Tex(new Color(0.12f, 0.11f, 0.08f, 1f));
+        _wedgeLabel = TarkovUi.Label(12, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter);
     }
 }

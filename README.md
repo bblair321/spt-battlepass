@@ -1,6 +1,6 @@
 # SPT Battle Pass
 
-Combination mod for **SPT 4.1.x**: daily / weekly / monthly challenges → paper tickets → shop exchange, shown on a Character / inventory tab (not a trader).
+Combination mod for **SPT 4.1.x**: daily / weekly / monthly challenges → paper tickets → a prize wheel, shown on a Character / inventory tab (not a trader).
 
 ## Install
 
@@ -17,9 +17,9 @@ Fika: put the **server** mod on the host and the **client** plugin on every play
 ## Loop
 
 - 3 dailies, 3 weeklies, 3 monthlies rolled per period (UTC day / ISO week / calendar month).
-- Completing challenges also fills a **10-level track**. Each UTC month can load a different **season theme** (early / mid / late wipe kits). Free rewards always pay; premium rewards unlock after a **750,000 ₽** stash purchase (once per month). A full month of challenges now grants enough pass XP to finish the track. Pass XP after level 10 mails a season cache every 200 XP.
+- Completing challenges also fills a **30-level track**, about one level a day. Each UTC month can load a different **season theme** (early / mid / late wipe kits). Free rewards always pay; premium rewards unlock after a **750,000 ₽** stash purchase (once per month). The three dailies are 30 pass XP, and each level costs 25, so a normal day clears one level. A weekly (25) or monthly (60) cleared the same day clears another. Pass XP after level 30 mails a season cache every 200 XP.
 - Tickets live on the profile, not in stash.
-- Buy sends items to **Messages → SYSTEM**. Collect them into stash from there.
+- The **wheel** spends tickets on one spin (default 5). The server picks a category, then one item from the live item database, including modded items, and mails it to **Messages → SYSTEM**.
 - Unspent tickets at month rollover convert to a leftover crate mailed to SYSTEM. More leftover tickets unlock a better crate (consolation kit → supply crate → stash crate → season cache). The Season tab previews what your current tickets would convert to if the month ended now.
 - Challenges never appear in vanilla Tasks.
 
@@ -52,9 +52,9 @@ Restart **both** the SPT server and the game after a build. Copy fails if `SPT.S
 ## In game
 
 - Open **Character** (Gear / Health / Skills / Tasks). **BATTLE PASS** is the extra tab on the right, with a punched-ticket icon (not the Weekend Drops crate). Ticket count is in the panel header.
-- **Challenges**, **Track**, **Exchange**, **Season**, and **Settings** are the five views. Esc, Close, or a click on the dim backdrop dismisses the panel. Each view keeps its own scroll position. Exchange search and category chips stay pinned above the list. Challenges lists in-progress first and dims completed cards. Exchange is a two-column grid.
+- **Challenges**, **Track**, **Wheel**, **Season**, and **Settings** are the five views. Esc, Close, or a click on the dim backdrop dismisses the panel. Each view keeps its own scroll position. Challenges lists in-progress first and dims completed cards.
 - **Track** is a free/premium reward ladder. Pass XP is separate from PMC XP. Buying premium mid-month mails premium rewards for levels you already reached. Item rewards go to **Messages → SYSTEM**.
-- **Exchange** has a search box, category chips (including **KEYS** and **ARMOR**), and **CAN AFFORD**. CLEAR resets the filters. Use **− / +** to buy up to 10 of a stack (or remaining stock). Hover an item icon for a quick inspect. Marked keys are not sold.
+- **Wheel** costs `spinCost` tickets (default 5, about one day of dailies). The ring animates to the category the server already chose. Weapons arrive as the default preset. Ammo arrives as a stack. Quest items, money, dogtags, magazines, weapon mods, and secure containers stay off the wheel. Hover the prize icon for a quick inspect.
 - **Season** tracks this month’s completions, tickets earned/spent, leftover-crate mail, and lifetime totals. The header bar is monthly-challenge progress (`1 / 3`).
 - After a raid, a left-side card on the results screen lists what moved and tickets earned.
 - In raid, a top-right widget shows live progress. **F8** toggles it. **F6** opens the panel from the hideout or menus. Both keys rebind under **Settings**. Finishing a challenge pops a toast. **PIN** a challenge on the Challenges tab to keep it at the top of the widget even on the wrong map. Turn the widget, toasts, raid-results card, and UI sounds on or off under **Settings**.
@@ -64,10 +64,10 @@ Restart **both** the SPT server and the game after a build. Copy fails if `SPT.S
 Edit JSON under `db/` (copied next to the server DLL):
 
 - `daily.json` / `weekly.json` / `monthly.json` — challenge pools
-- `shop.json` / `crate.json` — default exchange and season-end crate. Set `"preset": true` on a weapon tpl to mail the **default assembled build**, not a stripped receiver. Crate rows can set `"minTickets"` so that item only appears when leftover tickets reach that band.
-- `db/themes/<id>/` — optional monthly kits (`shop.json`, `track.json`, `crate.json`, `theme.json`, plus `daily.json` / `weekly.json` / `monthly.json` and `cache.json`). `config.json` `seasonThemes` maps `yyyy-MM` to a theme id (`2026-11` → `mid-wipe`). A month with no mapping cycles early-wipe, mid-wipe, and late-wipe by calendar month. A theme with no challenge file uses the root pool. `cache.json` is the kit mailed for extra pass XP after level 10.
-- `track.json` — 10-level free/premium rewards. `"xp"` is the pass XP needed for that level. A reward is `"tickets": N` and/or an item `{ "name", "tpl", "count", "preset?" }`. The ladder stays at 10 levels. Further pass XP fills the next cache (`trackCacheXp`, default 200).
-- `config.json` — `debugGrants`, `grantAmount`, `catalogVersion`, reroll costs/limits, challenges per set, monthly bonus, XP per completed daily/weekly/monthly (`xpDaily` / `xpWeekly` / `xpMonthly`) plus `xpMonthlyBonus` when every monthly is done. Pass-track XP is `trackXpDaily` (10) / `trackXpWeekly` / `trackXpMonthly` / `trackXpMonthlyBonus`. `trackCacheXp` is the overflow XP that mails one cache. Premium costs `premiumCostRoubles` (stash roubles). Set any XP field to `0` to disable it. Bump `catalogVersion` when you change the shop so live profiles restock instead of merging old offers. The server logs unknown item tpls on load.
+- `crate.json` — season-end crate. Crate rows can set `"minTickets"` so that item only appears when leftover tickets reach that band. The prize wheel does not read `shop.json`; it uses the live item database. `shop.json` remains in the catalog and is unused by the wheel.
+- `db/themes/<id>/` — optional monthly kits (`shop.json`, `track.json`, `crate.json`, `theme.json`, plus `daily.json` / `weekly.json` / `monthly.json` and `cache.json`). `config.json` `seasonThemes` maps `yyyy-MM` to a theme id (`2026-11` → `mid-wipe`). A month with no mapping cycles early-wipe, mid-wipe, and late-wipe by calendar month. A theme with no challenge file uses the root pool. `cache.json` is the kit mailed for extra pass XP after the last level.
+- `track.json` — 30-level free/premium rewards, one level for each day of the month. `"xp"` is the pass XP needed for that level (25). A reward is `"tickets": N` and/or an item `{ "name", "tpl", "count", "preset?" }`. Further pass XP fills the next cache (`trackCacheXp`, default 200).
+- `config.json` — `debugGrants`, `grantAmount`, `catalogVersion`, `spinCost` (tickets per wheel spin, default 5), reroll costs/limits, challenges per set, monthly bonus, XP per completed daily/weekly/monthly (`xpDaily` / `xpWeekly` / `xpMonthly`) plus `xpMonthlyBonus` when every monthly is done. Pass-track XP is `trackXpDaily` (10) / `trackXpWeekly` / `trackXpMonthly` / `trackXpMonthlyBonus`. `trackCacheXp` is the overflow XP that mails one cache. Premium costs `premiumCostRoubles` (stash roubles). Set any XP field to `0` to disable it. Bump `catalogVersion` when you change the shop so live profiles restock instead of merging old offers. The server logs unknown item tpls on load. Early-wipe spins lean toward ammo, meds, and hideout items. Late-wipe spins lean toward weapons, armor, and rare barter.
 
 Completing a challenge grants **PMC XP** immediately at raid end (not mail). In-raid toasts preview that XP; the raid-results card shows the confirmed amount. Vanilla Tarkov UI sounds play on panel open/close, buys, rerolls, toasts, and raid feedback.
 

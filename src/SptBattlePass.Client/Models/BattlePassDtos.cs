@@ -26,6 +26,12 @@ public sealed class BattlePassStatusDto
     [JsonProperty("tickets")]
     public int Tickets { get; set; }
 
+    [JsonProperty("spinCost")]
+    public int SpinCost { get; set; }
+
+    [JsonProperty("wheel")]
+    public List<WheelWedgeDto> Wheel { get; set; }
+
     [JsonProperty("challenges")]
     public BattlePassChallengesDto Challenges { get; set; }
 
@@ -244,6 +250,51 @@ public sealed class BattlePassShopOfferDto
 
     [JsonProperty("preset")]
     public bool Preset { get; set; }
+}
+
+public sealed class WheelWedgeDto
+{
+    [JsonProperty("id")]
+    public string Id { get; set; }
+
+    [JsonProperty("label")]
+    public string Label { get; set; }
+
+    [JsonProperty("weight")]
+    public int Weight { get; set; }
+}
+
+public sealed class SpinResultDto
+{
+    [JsonProperty("ok")]
+    public bool Ok { get; set; }
+
+    [JsonProperty("error")]
+    public string Error { get; set; }
+
+    [JsonProperty("category")]
+    public string Category { get; set; }
+
+    [JsonProperty("label")]
+    public string Label { get; set; }
+
+    [JsonProperty("wedgeIndex")]
+    public int WedgeIndex { get; set; }
+
+    [JsonProperty("name")]
+    public string Name { get; set; }
+
+    [JsonProperty("tpl")]
+    public string Tpl { get; set; }
+
+    [JsonProperty("count")]
+    public int Count { get; set; }
+
+    [JsonProperty("preset")]
+    public bool Preset { get; set; }
+
+    [JsonProperty("status")]
+    public BattlePassStatusDto Status { get; set; }
 }
 
 public sealed class BuyResultDto
