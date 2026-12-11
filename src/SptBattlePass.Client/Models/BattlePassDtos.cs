@@ -139,6 +139,9 @@ public sealed class BattlePassStatusDto
 
     [JsonProperty("track")]
     public List<TrackTierStatusDto> Track { get; set; }
+
+    [JsonProperty("cache")]
+    public List<CratePreviewItemDto> Cache { get; set; }
 }
 
 public sealed class BattlePassChallengesDto

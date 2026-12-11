@@ -62,6 +62,8 @@ public sealed class BattlePassPanel
     private GUIStyle _sheetTabOff;
     private GUIStyle _hint;
     private GUIStyle _levelNum;
+    private GUIStyle _levelMark;
+    private GUIStyle _levelMarkOn;
     private GUIStyle _heroName;
     private GUIStyle _link;
     private GUIStyle _chipOn;
@@ -79,6 +81,10 @@ public sealed class BattlePassPanel
     private GUIStyle _ticketUnit;
     private GUIStyle _centerHeader;
     private GUIStyle _centerSmall;
+    private GUIStyle _plateLabel;
+    private GUIStyle _centerClaimed;
+    private GUIStyle _centerReady;
+    private GUIStyle _centerLocked;
     private GUIStyle _account;
     private GUIStyle _accentComplete;
     private GUIStyle _accentProgress;
@@ -86,6 +92,8 @@ public sealed class BattlePassPanel
     private Texture2D _panelBg;
     private Texture2D _cardBg;
     private Texture2D _accent;
+    private Texture2D _premiumPlate;
+    private Texture2D _freePlate;
     private Texture2D _rowBg;
     private Texture2D _iconBg;
     private Texture2D _barBg;
@@ -523,6 +531,7 @@ public sealed class BattlePassPanel
         GUILayout.Label(string.IsNullOrEmpty(nextName) ? "Season complete" : nextName, _notice);
         GUILayout.EndVertical();
         GUILayout.EndHorizontal();
+        DrawUpNext(status);
 
         GUILayout.Space(22f);
         int earned = CountTrackRewards(status, claimedOnly: true);
@@ -658,15 +667,14 @@ public sealed class BattlePassPanel
         }
 
         const float gap = 8f;
-        float cardWidth = (_layoutWidth - gap * Mathf.Max(0, count - 1)) / Mathf.Max(1, count);
+        const float gutter = 84f;
+        float cardWidth = (_layoutWidth - gutter - gap * count) / Mathf.Max(1, count);
 
         GUILayout.BeginHorizontal();
+        DrawLaneGutter();
         for (int index = 0; index < count; index++)
         {
-            if (index > 0)
-            {
-                GUILayout.Space(gap);
-            }
+            GUILayout.Space(gap);
 
             if (tiers != null && index < tiers.Count)
             {
@@ -685,11 +693,11 @@ public sealed class BattlePassPanel
     private void DrawArenaCard(TrackTierStatusDto tier, bool current, float width)
     {
         GUILayout.BeginVertical(GUILayout.Width(width));
-        GUILayout.Label(tier.Level.ToString(), current ? _heroName : _centerSmall);
+        GUILayout.Label(tier.Level.ToString(), current ? _levelMarkOn : _levelMark);
         GUILayout.BeginVertical(_cardStyle, GUILayout.Width(width));
-        DrawRewardSlot(tier.Free, tier.Reached);
+        DrawRewardSlot(tier.Premium, tier.Reached && tier.Premium != null && !tier.Premium.Locked, true, false);
         GUILayout.Space(8f);
-        DrawRewardSlot(tier.Premium, tier.Reached && tier.Premium != null && !tier.Premium.Locked);
+        DrawRewardSlot(tier.Free, tier.Reached, false, false);
         GUILayout.EndVertical();
         if (current && Event.current != null && Event.current.type == EventType.Repaint)
         {
@@ -699,7 +707,30 @@ public sealed class BattlePassPanel
         GUILayout.EndVertical();
     }
 
-    private void DrawRewardSlot(TrackRewardStatusDto reward, bool unlocked)
+    private void DrawLaneGutter()
+    {
+        const float iconRow = 52f;
+        GUILayout.BeginVertical(GUILayout.Width(84f));
+        GUILayout.Label(" ", _levelMark);
+        GUILayout.Space(10f);
+        DrawLaneMarker(true, iconRow);
+        GUILayout.Label(" ", _centerClaimed);
+        GUILayout.Space(8f);
+        DrawLaneMarker(false, iconRow);
+        GUILayout.Label(" ", _centerClaimed);
+        GUILayout.EndVertical();
+    }
+
+    private void DrawLaneMarker(bool premium, float rowHeight)
+    {
+        GUILayout.BeginVertical(GUILayout.Width(84f), GUILayout.Height(rowHeight));
+        GUILayout.FlexibleSpace();
+        DrawLanePlate(premium);
+        GUILayout.FlexibleSpace();
+        GUILayout.EndVertical();
+    }
+
+    private void DrawRewardSlot(TrackRewardStatusDto reward, bool unlocked, bool premium, bool showPlate)
     {
         bool claimed = reward != null && reward.Claimed;
         bool locked = reward == null || !unlocked || reward.Locked;
@@ -710,7 +741,12 @@ public sealed class BattlePassPanel
                 : locked
                     ? "LOCK"
                     : "READY";
-        GUIStyle stateStyle = claimed ? _stateComplete : locked ? _need : _stateProgress;
+        GUIStyle stateStyle = claimed ? _centerClaimed : locked ? _centerLocked : _centerReady;
+
+        if (showPlate)
+        {
+            DrawLanePlate(premium);
+        }
 
         Color previous = GUI.color;
         if (claimed)
@@ -723,43 +759,73 @@ public sealed class BattlePassPanel
         }
 
         const float iconSize = 52f;
+        GUILayout.BeginHorizontal();
+        GUILayout.FlexibleSpace();
         Rect icon = GUILayoutUtility.GetRect(iconSize, iconSize, GUILayout.Width(iconSize), GUILayout.Height(iconSize));
+        DrawLaneWell(icon, premium);
         if (reward != null && !string.IsNullOrEmpty(reward.Tpl))
         {
-            DrawItemIconAt(icon, reward.Tpl, Color.white, reward.Name, true, true, reward.Preset);
+            DrawItemIconAt(icon, reward.Tpl, Color.white, reward.Name, true, false, reward.Preset);
         }
         else if (reward != null && reward.Tickets > 0)
         {
-            if (_iconBg != null)
-            {
-                GUI.DrawTexture(icon, _iconBg);
-            }
-
             TicketArt.Draw(new Rect(icon.x + 6f, icon.y + 14f, icon.width - 12f, icon.height - 28f));
         }
-        else if (_iconBg != null)
+
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+        GUI.color = previous;
+        if (Event.current != null && Event.current.type == EventType.Repaint)
         {
-            GUI.DrawTexture(icon, _iconBg);
+            TarkovUi.Outline(icon, premium ? TarkovUi.Amber : new Color(0.62f, 0.74f, 0.82f, 1f), 1.5f);
         }
 
-        GUI.color = previous;
         GUILayout.Label(state, stateStyle);
+    }
+
+    private void DrawLanePlate(bool premium)
+    {
+        Rect bar = GUILayoutUtility.GetRect(10f, 16f, GUILayout.ExpandWidth(true));
+        Texture2D plate = premium ? _premiumPlate : _freePlate;
+        Color previous = GUI.color;
+        GUI.color = Color.white;
+        if (plate != null && Event.current != null && Event.current.type == EventType.Repaint)
+        {
+            GUI.DrawTexture(bar, plate);
+        }
+
+        GUI.Label(bar, premium ? "PREMIUM" : "FREE", _plateLabel);
+        GUI.color = previous;
+    }
+
+    private void DrawLaneWell(Rect icon, bool premium)
+    {
+        Texture2D plate = premium ? _premiumPlate : _freePlate;
+        if (plate == null)
+        {
+            return;
+        }
+
+        Color previous = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, premium ? 0.42f : 0.28f);
+        GUI.DrawTexture(icon, plate);
+        GUI.color = previous;
     }
 
     private void DrawArenaCacheCard(BattlePassStatusDto status, bool current, float width)
     {
-        GUILayout.BeginVertical(GUILayout.Width(width), GUILayout.ExpandHeight(true));
-        GUILayout.Label("CACHE", current ? _heroName : _centerSmall);
-        GUILayout.BeginVertical(_cardStyle, GUILayout.Width(width), GUILayout.ExpandHeight(true));
-        GUILayout.Space(28f);
-        GUILayout.Label(current ? "NOW" : "AFTER 10", _centerHeader);
-        if (current && status.TrackXpForLevel > 0)
+        GUILayout.BeginVertical(GUILayout.Width(width));
+        GUILayout.Label("CACHE", current ? _levelMarkOn : _levelMark);
+        GUILayout.BeginVertical(_cardStyle, GUILayout.Width(width));
+        Color previous = GUI.color;
+        if (!current)
         {
-            GUILayout.Label($"{status.TrackXpIntoLevel} / {status.TrackXpForLevel}", _centerSmall);
+            GUI.color = new Color(1f, 1f, 1f, 0.4f);
         }
 
-        GUILayout.FlexibleSpace();
-        GUILayout.Label(current ? "READY" : "LOCK", _centerSmall);
+        DrawCacheIcons(status?.Cache, width);
+        GUI.color = previous;
+        GUILayout.Label(current ? "NOW" : "LOCK", current ? _centerReady : _centerLocked);
         GUILayout.EndVertical();
         if (current && Event.current != null && Event.current.type == EventType.Repaint)
         {
@@ -767,6 +833,105 @@ public sealed class BattlePassPanel
         }
 
         GUILayout.EndVertical();
+    }
+
+    private void DrawUpNext(BattlePassStatusDto status)
+    {
+        BattlePassChallengeDto challenge = NextChallenge(status);
+        if (challenge == null)
+        {
+            return;
+        }
+
+        GUILayout.Space(8f);
+        string bucket = string.Equals(challenge.Category, "weekly", StringComparison.OrdinalIgnoreCase) ? "WEEKLY" : "DAILY";
+        int progress = Math.Max(0, challenge.Progress);
+        int target = Math.Max(1, challenge.Target);
+        if (GUILayout.Button($"UP NEXT   {bucket}   {challenge.Name}   {progress} / {target}", _link, GUILayout.Height(22f)))
+        {
+            _view = View.Challenges;
+            SoundUtil.Play("ButtonClick", "TabButton");
+        }
+    }
+
+    private static BattlePassChallengeDto NextChallenge(BattlePassStatusDto status)
+    {
+        return ClosestOpen(status?.Challenges?.Daily) ?? ClosestOpen(status?.Challenges?.Weekly);
+    }
+
+    private static BattlePassChallengeDto ClosestOpen(List<BattlePassChallengeDto> challenges)
+    {
+        BattlePassChallengeDto best = null;
+        float bestFraction = -1f;
+        int bestRemaining = int.MaxValue;
+        if (challenges == null)
+        {
+            return null;
+        }
+
+        foreach (BattlePassChallengeDto challenge in challenges)
+        {
+            if (challenge == null || challenge.Completed)
+            {
+                continue;
+            }
+
+            int target = Math.Max(1, challenge.Target);
+            int progress = Math.Max(0, Math.Min(challenge.Progress, target));
+            int remaining = target - progress;
+            float fraction = progress / (float)target;
+            if (best == null
+                || fraction > bestFraction
+                || (Mathf.Approximately(fraction, bestFraction) && remaining < bestRemaining))
+            {
+                best = challenge;
+                bestFraction = fraction;
+                bestRemaining = remaining;
+            }
+        }
+
+        return best;
+    }
+
+    private void DrawCacheIcons(List<CratePreviewItemDto> items, float width)
+    {
+        if (items == null || items.Count == 0)
+        {
+            return;
+        }
+
+        float icon = Mathf.Clamp(Mathf.Floor((width - 28f) * 0.5f), 36f, 56f);
+        for (int index = 0; index < items.Count; index += 2)
+        {
+            if (index > 0)
+            {
+                GUILayout.Space(4f);
+            }
+
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            DrawCacheIcon(items[index], icon);
+            if (index + 1 < items.Count)
+            {
+                GUILayout.Space(4f);
+                DrawCacheIcon(items[index + 1], icon);
+            }
+
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+    }
+
+    private void DrawCacheIcon(CratePreviewItemDto item, float size)
+    {
+        if (item == null || string.IsNullOrEmpty(item.Tpl))
+        {
+            return;
+        }
+
+        string caption = item.Count > 1 ? $"{item.Name} x{item.Count}" : item.Name;
+        Rect icon = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
+        DrawItemIconAt(icon, item.Tpl, Color.white, caption, true, true, item.Preset);
     }
 
     private void DrawStatLink(string label, string value, View view)
@@ -1135,7 +1300,7 @@ public sealed class BattlePassPanel
         GUILayout.EndHorizontal();
         GUILayout.EndScrollView();
         GUILayout.Space(8f);
-        GUILayout.Label("The outlined level is next. Free rewards sit above premium. Item rewards mail to SYSTEM.", _small);
+        GUILayout.Label("The outlined level is next. Premium sits above the free reward. Item rewards mail to SYSTEM.", _small);
     }
 
     private void DrawTrackNode(TrackTierStatusDto tier, bool current, float width, float height)
@@ -1150,9 +1315,9 @@ public sealed class BattlePassPanel
         GUILayout.Label(tier.Level.ToString(), _centerHeader);
         GUILayout.Label(current ? "NOW" : tier.Reached ? "REACHED" : $"{Math.Max(1, tier.Xp)} XP", _centerSmall);
         GUILayout.Space(6f);
-        DrawTrackLane("FREE", tier.Free);
+        DrawTrackLane(tier.Premium, true);
         GUILayout.Space(8f);
-        DrawTrackLane("PREMIUM", tier.Premium);
+        DrawTrackLane(tier.Free, false);
         GUILayout.EndVertical();
         GUI.color = previous;
         if (current && Event.current != null && Event.current.type == EventType.Repaint)
@@ -1187,6 +1352,8 @@ public sealed class BattlePassPanel
 
         GUILayout.Space(8f);
         GUILayout.Label("Extra pass XP mails this season's cache.", _smallWrap);
+        GUILayout.Space(8f);
+        DrawCacheIcons(status?.Cache, width);
         GUILayout.EndVertical();
         GUI.color = previous;
         if (current && Event.current != null && Event.current.type == EventType.Repaint)
@@ -1195,9 +1362,9 @@ public sealed class BattlePassPanel
         }
     }
 
-    private void DrawTrackLane(string lane, TrackRewardStatusDto reward)
+    private void DrawTrackLane(TrackRewardStatusDto reward, bool premium)
     {
-        GUILayout.Label(lane, _centerSmall);
+        DrawLanePlate(premium);
         if (reward == null)
         {
             GUILayout.Label("—", _centerSmall);
@@ -1211,25 +1378,27 @@ public sealed class BattlePassPanel
                 : Color.white;
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
+        Rect area = GUILayoutUtility.GetRect(44f, 44f, GUILayout.Width(44f), GUILayout.Height(44f));
+        DrawLaneWell(area, premium);
         if (!string.IsNullOrEmpty(reward.Tpl))
         {
-            DrawItemIcon(reward.Tpl, 44f, tint, reward.Name, true, reward.Preset);
+            DrawItemIconAt(area, reward.Tpl, tint, reward.Name, true, false, reward.Preset);
         }
-        else
+        else if (reward.Tickets > 0)
         {
-            Rect area = GUILayoutUtility.GetRect(44f, 44f, GUILayout.Width(44f), GUILayout.Height(44f));
-            GUI.DrawTexture(area, _iconBg);
-            if (reward.Tickets > 0)
-            {
-                Color previous = GUI.color;
-                GUI.color = tint;
-                TicketArt.Draw(new Rect(area.x + 4f, area.y + 10f, area.width - 8f, area.height - 20f));
-                GUI.color = previous;
-            }
+            Color previous = GUI.color;
+            GUI.color = tint;
+            TicketArt.Draw(new Rect(area.x + 4f, area.y + 10f, area.width - 8f, area.height - 20f));
+            GUI.color = previous;
         }
 
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
+        if (Event.current != null && Event.current.type == EventType.Repaint)
+        {
+            TarkovUi.Outline(area, premium ? TarkovUi.Amber : new Color(0.62f, 0.74f, 0.82f, 1f), 1.5f);
+        }
+
         GUILayout.Label(reward.Name ?? "Reward", _smallWrap, GUILayout.Height(32f));
         string meta = reward.Locked
             ? "Locked"
@@ -2283,6 +2452,8 @@ public sealed class BattlePassPanel
         _sheetTabOff = TarkovUi.Button(12, TarkovUi.Grey, new Color(0.1f, 0.1f, 0.105f, 1f), TarkovUi.Text, new Color(0.14f, 0.14f, 0.15f, 1f));
         _hint = TarkovUi.Label(12, TarkovUi.Dim, FontStyle.Normal, TextAnchor.MiddleRight);
         _levelNum = TarkovUi.Label(34, Color.white, FontStyle.Normal, TextAnchor.MiddleCenter);
+        _levelMark = TarkovUi.Label(16, Color.white, FontStyle.Normal, TextAnchor.MiddleCenter);
+        _levelMarkOn = TarkovUi.Label(16, TarkovUi.Amber, FontStyle.Normal, TextAnchor.MiddleCenter);
         _heroName = TarkovUi.Label(15, TarkovUi.Amber, FontStyle.Normal, TextAnchor.MiddleCenter, true);
         _link = new GUIStyle(_small);
         _link.alignment = TextAnchor.MiddleLeft;
@@ -2300,6 +2471,12 @@ public sealed class BattlePassPanel
         _ticketUnit = TarkovUi.Label(12, TarkovUi.Dim, FontStyle.Normal, TextAnchor.MiddleLeft);
         _centerHeader = TarkovUi.Label(16, Color.white, FontStyle.Normal, TextAnchor.UpperCenter);
         _centerSmall = TarkovUi.Label(12, TarkovUi.Grey, FontStyle.Normal, TextAnchor.UpperCenter);
+        _premiumPlate = TarkovUi.Tex(TarkovUi.Amber);
+        _freePlate = TarkovUi.Tex(new Color(0.86f, 0.91f, 0.95f, 1f));
+        _plateLabel = TarkovUi.Label(11, new Color(0.09f, 0.07f, 0.05f, 1f), FontStyle.Bold, TextAnchor.MiddleCenter);
+        _centerClaimed = TarkovUi.Label(12, TarkovUi.Green, FontStyle.Bold, TextAnchor.UpperCenter);
+        _centerReady = TarkovUi.Label(12, TarkovUi.Amber, FontStyle.Bold, TextAnchor.UpperCenter);
+        _centerLocked = TarkovUi.Label(12, TarkovUi.Red, FontStyle.Bold, TextAnchor.UpperCenter);
         _account = TarkovUi.Label(11, TarkovUi.Amber, FontStyle.Bold);
         _field = new GUIStyle(GUI.skin.textField)
         {

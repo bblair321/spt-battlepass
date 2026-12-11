@@ -17,14 +17,14 @@ public sealed class ExtractStartPatch : ModulePatch
     }
 
     [PatchPostfix]
-    private static void PatchPostfix(ExfiltrationPoint point, Player player)
+    private static void PatchPostfix(ExfiltrationPoint trigger, Player player)
     {
         if (!FikaCompat.ShouldRunClient || player == null || !player.IsYourPlayer)
         {
             return;
         }
 
-        string name = point?.Settings?.Name;
+        string name = trigger?.Settings?.Name;
         if (!string.IsNullOrWhiteSpace(name))
         {
             RaidProgress.SetExtract(name);
@@ -42,14 +42,14 @@ public sealed class ExtractCancelPatch : ModulePatch
     }
 
     [PatchPostfix]
-    private static void PatchPostfix(ExfiltrationPoint point, Player player)
+    private static void PatchPostfix(ExfiltrationPoint trigger, Player player)
     {
         if (!FikaCompat.ShouldRunClient || player == null || !player.IsYourPlayer)
         {
             return;
         }
 
-        string name = point?.Settings?.Name ?? "";
+        string name = trigger?.Settings?.Name ?? "";
         if (name.Length == 0
             || string.Equals(RaidProgress.ExtractName, name, System.StringComparison.OrdinalIgnoreCase))
         {

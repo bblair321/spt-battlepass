@@ -147,6 +147,9 @@ public sealed class BattlePassStatus
 
     [JsonPropertyName("track")]
     public List<TrackTierStatus> Track { get; set; } = [];
+
+    [JsonPropertyName("cache")]
+    public List<CratePreviewItem> Cache { get; set; } = [];
 }
 
 public sealed class BattlePassChallenges

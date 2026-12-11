@@ -1551,7 +1551,16 @@ public class BattlePassService(
             TrackMaxLevel = progress.Max,
             TrackXpIntoLevel = progress.Into,
             TrackXpForLevel = progress.Needed,
-            Track = BuildTrackStatus(state, progress.Level)
+            Track = BuildTrackStatus(state, progress.Level),
+            Cache = catalog.CacheFor(monthlyKey)
+                .Select(item => new CratePreviewItem
+                {
+                    Name = item.Name,
+                    Tpl = item.Tpl,
+                    Count = Math.Max(1, item.Count),
+                    Preset = item.Preset
+                })
+                .ToList()
         };
     }
 
