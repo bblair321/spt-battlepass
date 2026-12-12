@@ -10,6 +10,9 @@ public sealed class BattlePassProfileState
     [JsonPropertyName("tickets")]
     public int Tickets { get; set; }
 
+    [JsonPropertyName("revision")]
+    public int Revision { get; set; }
+
     [JsonPropertyName("dailyKey")]
     public string DailyKey { get; set; } = "";
 

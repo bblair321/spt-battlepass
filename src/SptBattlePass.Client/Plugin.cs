@@ -26,6 +26,8 @@ public class Plugin : BaseUnityPlugin
     private InRaidWidget _raidWidget;
     private ChallengeToastOverlay _toasts;
     private BattlePassStatusDto _status;
+    private int _seenRevision;
+    private float _nextFirRefresh;
     private bool _panelWasVisible;
 
     public static Plugin Instance { get; private set; }
@@ -209,6 +211,78 @@ public class Plugin : BaseUnityPlugin
         }
 
         Log.LogInfo($"[BattlePass] Raid feedback tickets=+{raidEnd.TicketsEarned} xp=+{raidEnd.XpEarned} updates={raidEnd.Updates?.Count ?? 0}");
+        LogRaidUpdates(raidEnd);
+    }
+
+    public void DebugCompleteNext()
+    {
+        if (!BattlePassSettings.Debug && (_status == null || !_status.Debug))
+        {
+            return;
+        }
+
+        StartCoroutine(DebugCompleteNextCoroutine());
+    }
+
+    private IEnumerator DebugCompleteNextCoroutine()
+    {
+        if (!DebugRaid.TryBuild(_status, out RaidResultDto raid, out string name))
+        {
+            _panel.SetShopNotice(name);
+            yield break;
+        }
+
+        _panel.SetBuying(true);
+        Log.LogInfo($"[BattlePass] Debug raid '{name}' id={raid.RaidId} loc={raid.Location} night={raid.IsNight} scavRaid={raid.IsScavRaid}");
+        Task<RaidEndResultDto> task = BattlePassApi.ReportRaidAsync(raid);
+        while (!task.IsCompleted)
+        {
+            yield return null;
+        }
+
+        _panel.SetBuying(false);
+        if (task.IsFaulted || task.Result == null)
+        {
+            string message = task.Exception?.GetBaseException().Message ?? "Empty raidend payload";
+            Log.LogError($"[BattlePass] Debug raid failed: {message}");
+            _panel.SetShopNotice("Test raid failed: " + message);
+            yield break;
+        }
+
+        RaidEndResultDto raidEnd = task.Result;
+        if (raidEnd.Status != null)
+        {
+            ApplyStatus(raidEnd.Status);
+        }
+
+        Log.LogInfo($"[BattlePass] Debug raid result tickets=+{raidEnd.TicketsEarned} xp=+{raidEnd.XpEarned} updates={raidEnd.Updates?.Count ?? 0} duplicate={raidEnd.Duplicate}");
+        LogRaidUpdates(raidEnd);
+        if (raidEnd.Duplicate)
+        {
+            _panel.SetShopNotice("That test raid was already applied.");
+            yield break;
+        }
+
+        SoundUtil.Play("AchievementCompleted", "QuestCompleted", "ButtonClick");
+        _panel.SetShopNotice($"Test raid applied for {name}. +{raidEnd.TicketsEarned} tickets.");
+    }
+
+    private void LogRaidUpdates(RaidEndResultDto raidEnd)
+    {
+        if ((!BattlePassSettings.Debug && (_status == null || !_status.Debug)) || raidEnd?.Updates == null)
+        {
+            return;
+        }
+
+        foreach (RaidChallengeUpdateDto update in raidEnd.Updates)
+        {
+            if (update == null)
+            {
+                continue;
+            }
+
+            Log.LogInfo($"[BattlePass] update {update.Name} {update.Progress}/{update.Target} complete={update.Completed} tickets=+{update.TicketsEarned}");
+        }
     }
 
     private static bool HasRaidFeedback(RaidEndResultDto raidEnd)
@@ -287,6 +361,13 @@ public class Plugin : BaseUnityPlugin
         if (!FikaCompat.ShouldRunClient)
         {
             return;
+        }
+
+        WinCelebration.Tick();
+        if (RaidProgress.Active && Time.unscaledTime >= _nextFirRefresh)
+        {
+            _nextFirRefresh = Time.unscaledTime + 0.75f;
+            RaidProgress.RefreshFoundItems();
         }
 
         if (BattlePassSettings.Widget
@@ -378,6 +459,18 @@ public class Plugin : BaseUnityPlugin
 
     private void ApplyStatus(BattlePassStatusDto status)
     {
+        if (status == null)
+        {
+            return;
+        }
+
+        if (_seenRevision > status.Revision)
+        {
+            Log.LogInfo($"[BattlePass] Ignored stale status revision={status.Revision} current={_seenRevision}");
+            return;
+        }
+
+        _seenRevision = status.Revision;
         _status = status;
         _panel.SetStatus(status);
         _raidWidget.SetStatus(status);

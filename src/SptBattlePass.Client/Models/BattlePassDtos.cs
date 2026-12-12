@@ -26,6 +26,9 @@ public sealed class BattlePassStatusDto
     [JsonProperty("tickets")]
     public int Tickets { get; set; }
 
+    [JsonProperty("revision")]
+    public int Revision { get; set; }
+
     [JsonProperty("spinCost")]
     public int SpinCost { get; set; }
 

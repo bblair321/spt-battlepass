@@ -25,6 +25,9 @@ public sealed class BattlePassStatus
     [JsonPropertyName("tickets")]
     public int Tickets { get; set; }
 
+    [JsonPropertyName("revision")]
+    public int Revision { get; set; }
+
     [JsonPropertyName("lastDailyReset")]
     public string LastDailyReset { get; set; } = "";
 

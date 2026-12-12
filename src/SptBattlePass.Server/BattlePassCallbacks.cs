@@ -48,10 +48,11 @@ public class BattlePassCallbacks(ISptLogger<BattlePassCallbacks> logger, HttpRes
         return httpResponseUtil.GetBody(result);
     }
 
-    public async ValueTask<string> HandleGrant(string url, EmptyRequestData info, MongoId sessionId)
+    public async ValueTask<string> HandleGrant(string url, PremiumRequest info, MongoId sessionId)
     {
-        logger.Info($"[BattlePass] {GrantRoute} session={sessionId}");
-        GrantResult result = await battlePassService.GrantAsync(sessionId);
+        bool debug = info?.Debug == true;
+        logger.Info($"[BattlePass] {GrantRoute} session={sessionId} debug={debug}");
+        GrantResult result = await battlePassService.GrantAsync(sessionId, debug);
         return httpResponseUtil.GetBody(result);
     }
 

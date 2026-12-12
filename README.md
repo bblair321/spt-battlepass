@@ -19,7 +19,7 @@ Fika: put the **server** mod on the host and the **client** plugin on every play
 - 3 dailies, 3 weeklies, 3 monthlies rolled per period (UTC day / ISO week / calendar month).
 - Completing challenges also fills a **30-level track**, about one level a day. Each UTC month can load a different **season theme** (early / mid / late wipe kits). Free rewards always pay; premium rewards unlock after a **750,000 ₽** stash purchase (once per month). The three dailies are 30 pass XP, and each level costs 25, so a normal day clears one level. A weekly (25) or monthly (60) cleared the same day clears another. Pass XP after level 30 mails a season cache every 200 XP.
 - Tickets live on the profile, not in stash.
-- The **wheel** spends tickets on one spin (default 5). The server picks a category, then one item from the live item database, including modded items, and mails it to **Messages → SYSTEM**.
+- The **wheel** spends tickets on one spin (default 5). The server picks a category, then one item from the live item database, including modded items, and mails it to **Messages → SYSTEM**. Landing on a prize plays a short fanfare and fireworks behind the panel.
 - Unspent tickets at month rollover convert to a leftover crate mailed to SYSTEM. More leftover tickets unlock a better crate (consolation kit → supply crate → stash crate → season cache). The Season tab previews what your current tickets would convert to if the month ended now.
 - Challenges never appear in vanilla Tasks.
 
@@ -71,7 +71,7 @@ Edit JSON under `db/` (copied next to the server DLL):
 
 Completing a challenge grants **PMC XP** immediately at raid end (not mail). In-raid toasts preview that XP; the raid-results card shows the confirmed amount. Vanilla Tarkov UI sounds play on panel open/close, buys, rerolls, toasts, and raid feedback.
 
-Daily reroll costs **1 ticket** (3 max per day). Weekly reroll costs **2** (1 max per week). You can't reroll a set after any challenge in that set is complete. When `debugGrants` is true, the panel shows **GRANT 10** and **UNLOCK (DEBUG)** for premium. Leave it `false` unless you are testing.
+Daily reroll costs **1 ticket** (3 max per day). Weekly reroll costs **2** (1 max per week). You can't reroll a set after any challenge in that set is complete. **Debug → Enabled** in the BepInEx config menu shows **TEST TASK**, **GRANT**, and **UNLOCK (DEBUG)** on the pass. Leave it off for normal play. `debugGrants` in `config.json` still turns those tools on without the BepInEx switch.
 
 ## Notes
 

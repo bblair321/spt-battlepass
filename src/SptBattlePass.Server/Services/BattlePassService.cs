@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Threading;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Extensions;
@@ -27,8 +29,12 @@ public class BattlePassService(
     public const string ProfileModKey = "com.bblai.battlepass";
     private const int MaxTrackedRaidIds = 24;
     private const string RoubleTpl = "5449016a4bdc2d6f028b456f";
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _profileLocks = new();
 
-    public async Task<BattlePassStatus> GetStatusAsync(MongoId sessionId)
+    public Task<BattlePassStatus> GetStatusAsync(MongoId sessionId) =>
+        WriteLocked(sessionId, () => LoadStatusAsync(sessionId));
+
+    private async Task<BattlePassStatus> LoadStatusAsync(MongoId sessionId)
     {
         var state = await LoadAsync(sessionId);
         RolloverResult rollover = ApplyRollovers(state, sessionId);
@@ -57,7 +63,10 @@ public class BattlePassService(
         return ToStatus(state);
     }
 
-    public async Task<RaidEndResult> ApplyRaidAsync(MongoId sessionId, RaidEndRequest raid)
+    public Task<RaidEndResult> ApplyRaidAsync(MongoId sessionId, RaidEndRequest raid) =>
+        WriteLocked(sessionId, () => ApplyRaidCore(sessionId, raid));
+
+    private async Task<RaidEndResult> ApplyRaidCore(MongoId sessionId, RaidEndRequest raid)
     {
         var state = await LoadAsync(sessionId);
         RolloverResult raidRollover = ApplyRollovers(state, sessionId);
@@ -161,7 +170,10 @@ public class BattlePassService(
         return result;
     }
 
-    public async Task<BuyResult> BuyAsync(MongoId sessionId, string offerId, int requestedCount = 1)
+    public Task<BuyResult> BuyAsync(MongoId sessionId, string offerId, int requestedCount = 1) =>
+        WriteLocked(sessionId, () => BuyCore(sessionId, offerId, requestedCount));
+
+    private async Task<BuyResult> BuyCore(MongoId sessionId, string offerId, int requestedCount = 1)
     {
         var state = await LoadAsync(sessionId);
         RolloverResult buyRollover = ApplyRollovers(state, sessionId);
@@ -237,7 +249,10 @@ public class BattlePassService(
         };
     }
 
-    public async Task<SpinResult> SpinAsync(MongoId sessionId)
+    public Task<SpinResult> SpinAsync(MongoId sessionId) =>
+        WriteLocked(sessionId, () => SpinCore(sessionId));
+
+    private async Task<SpinResult> SpinCore(MongoId sessionId)
     {
         var state = await LoadAsync(sessionId);
         RolloverResult rollover = ApplyRollovers(state, sessionId);
@@ -311,9 +326,12 @@ public class BattlePassService(
         };
     }
 
-    public async Task<GrantResult> GrantAsync(MongoId sessionId)
+    public Task<GrantResult> GrantAsync(MongoId sessionId, bool debug) =>
+        WriteLocked(sessionId, () => GrantCore(sessionId, debug));
+
+    private async Task<GrantResult> GrantCore(MongoId sessionId, bool debug)
     {
-        if (!catalog.Config.DebugGrants)
+        if (!debug && !catalog.Config.DebugGrants)
         {
             var state = await LoadAsync(sessionId);
             RolloverResult grantRollover = ApplyRollovers(state, sessionId);
@@ -344,7 +362,10 @@ public class BattlePassService(
         };
     }
 
-    public async Task<RerollResult> RerollAsync(MongoId sessionId, string bucket)
+    public Task<RerollResult> RerollAsync(MongoId sessionId, string bucket) =>
+        WriteLocked(sessionId, () => RerollCore(sessionId, bucket));
+
+    private async Task<RerollResult> RerollCore(MongoId sessionId, string bucket)
     {
         var state = await LoadAsync(sessionId);
         RolloverResult rollover = ApplyRollovers(state, sessionId);
@@ -421,7 +442,10 @@ public class BattlePassService(
         return new RerollResult { Ok = true, Bucket = kind, Status = ToStatus(state) };
     }
 
-    public async Task<HandoverResult> HandoverAsync(MongoId sessionId, string instanceId)
+    public Task<HandoverResult> HandoverAsync(MongoId sessionId, string instanceId) =>
+        WriteLocked(sessionId, () => HandoverCore(sessionId, instanceId));
+
+    private async Task<HandoverResult> HandoverCore(MongoId sessionId, string instanceId)
     {
         var state = await LoadAsync(sessionId);
         RolloverResult rollover = ApplyRollovers(state, sessionId);
@@ -498,7 +522,10 @@ public class BattlePassService(
         };
     }
 
-    public async Task<PremiumResult> UnlockPremiumAsync(MongoId sessionId, bool debug)
+    public Task<PremiumResult> UnlockPremiumAsync(MongoId sessionId, bool debug) =>
+        WriteLocked(sessionId, () => UnlockPremiumCore(sessionId, debug));
+
+    private async Task<PremiumResult> UnlockPremiumCore(MongoId sessionId, bool debug)
     {
         var state = await LoadAsync(sessionId);
         RolloverResult rollover = ApplyRollovers(state, sessionId);
@@ -520,10 +547,7 @@ public class BattlePassService(
         List<StashItemChange>? stashChanges = null;
         if (debug)
         {
-            if (!catalog.Config.DebugGrants)
-            {
-                return new PremiumResult { Ok = false, Error = "disabled", Status = ToStatus(state) };
-            }
+            logger.Info($"[BattlePass] debug premium unlock session={sessionId}");
         }
         else
         {
@@ -594,6 +618,20 @@ public class BattlePassService(
         };
     }
 
+    private async Task<T> WriteLocked<T>(MongoId sessionId, Func<Task<T>> action)
+    {
+        SemaphoreSlim gate = _profileLocks.GetOrAdd(sessionId.ToString(), static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
+        try
+        {
+            return await action();
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     private async Task<BattlePassProfileState> LoadAsync(MongoId sessionId)
     {
         return await profileDataService.GetProfileDataAsync<BattlePassProfileState>(sessionId, ProfileModKey)
@@ -602,6 +640,7 @@ public class BattlePassService(
 
     private async Task SaveAsync(MongoId sessionId, BattlePassProfileState state)
     {
+        state.Revision++;
         Directory.CreateDirectory(System.IO.Path.Combine("user", "profileData", sessionId.ToString()));
         await profileDataService.SaveProfileDataAsync(sessionId, ProfileModKey, state);
     }
@@ -1179,6 +1218,11 @@ public class BattlePassService(
     {
         foreach (BattlePassChallenge challenge in AllChallenges(state))
         {
+            if (!challenge.Completed && challenge.Target > 0 && challenge.Progress >= challenge.Target)
+            {
+                challenge.Completed = true;
+            }
+
             if (challenge.Completed && !challenge.Claimed)
             {
                 AddEarned(state, challenge.TicketReward);
@@ -1585,6 +1629,7 @@ public class BattlePassService(
             DaysRemaining = SeasonClock.DaysRemainingInMonth(now),
             Tickets = state.Tickets,
             LastDailyReset = state.DailyKey,
+            Revision = state.Revision,
             LastWeeklyReset = state.WeeklyKey,
             LastMonthlyReset = state.MonthlyKey,
             LastCrateSeasonId = state.LastCrateSeasonId,

@@ -49,6 +49,26 @@ public sealed class ExtractCancelPatch : ModulePatch
             return;
         }
 
+        // Walking out of the zone calls this with the point idle again.
+        // A finished countdown also calls it as the raid tears down, and clearing
+        // the name there made every survived extract look unnamed.
+        string status = "";
+        try
+        {
+            status = trigger?.Status.ToString() ?? "";
+        }
+        catch
+        {
+            status = "";
+        }
+
+        bool walkedAway = status.IndexOf("NotPresent", System.StringComparison.OrdinalIgnoreCase) >= 0
+                          || status.IndexOf("Uncomplete", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        if (!walkedAway)
+        {
+            return;
+        }
+
         string name = trigger?.Settings?.Name ?? "";
         if (name.Length == 0
             || string.Equals(RaidProgress.ExtractName, name, System.StringComparison.OrdinalIgnoreCase))

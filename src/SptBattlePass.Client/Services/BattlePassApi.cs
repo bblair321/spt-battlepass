@@ -102,7 +102,7 @@ public static class BattlePassApi
 
     public static async Task<GrantResultDto> GrantAsync()
     {
-        string json = await RequestHandler.PostJsonAsync(GrantRoute, "{}");
+        string json = await RequestHandler.PostJsonAsync(GrantRoute, "{\"debug\":true}");
         if (string.IsNullOrWhiteSpace(json))
         {
             throw new InvalidOperationException("Empty battle pass grant response.");

@@ -294,6 +294,7 @@ public sealed class BattlePassPanel
             GUI.DrawTexture(window, TarkovUi.Tex(new Color(0.027f, 0.027f, 0.03f, 1f)));
         }
 
+        WinCelebration.Draw(window);
         TarkovUi.Outline(window, new Color(1f, 1f, 1f, 0.07f), 1f);
 
         float footer = 26f;
@@ -475,17 +476,9 @@ public sealed class BattlePassPanel
             GUILayout.Space(18f);
         }
 
-        if (_status != null && _status.Debug)
+        if (ShowDebugTools)
         {
-            GUI.enabled = !_buying;
-            int grant = _status.GrantAmount > 0 ? _status.GrantAmount : 10;
-            if (GUILayout.Button($"GRANT {grant}", _button, GUILayout.Width(120f), GUILayout.Height(34f)))
-            {
-                Plugin.Instance.GrantTickets();
-            }
-
-            GUI.enabled = true;
-            GUILayout.Space(8f);
+            DrawDebugButtons(120f);
         }
 
         if (GUILayout.Button("SETTINGS", _button, GUILayout.Width(120f), GUILayout.Height(34f)))
@@ -664,7 +657,7 @@ public sealed class BattlePassPanel
         {
             GUI.enabled = !_buying;
             string caption = status.PremiumCost > 0 ? $"UNLOCK   {status.PremiumCost:N0} RUB" : "UNLOCK PREMIUM";
-            if (status.Debug)
+            if (ShowDebugTools)
             {
                 if (GUILayout.Button("UNLOCK (DEBUG)", _btnBuy, GUILayout.Height(36f)))
                 {
@@ -1184,17 +1177,9 @@ public sealed class BattlePassPanel
             GUILayout.Space(16f);
         }
 
-        if (_status != null && _status.Debug)
+        if (ShowDebugTools)
         {
-            GUI.enabled = !_buying;
-            int grant = _status.GrantAmount > 0 ? _status.GrantAmount : 10;
-            if (GUILayout.Button($"GRANT {grant}", _button, GUILayout.Width(130f), GUILayout.Height(34f)))
-            {
-                Plugin.Instance.GrantTickets();
-            }
-
-            GUI.enabled = true;
-            GUILayout.Space(8f);
+            DrawDebugButtons(130f);
         }
 
         if (GUILayout.Button("X  CLOSE", _btnClose, GUILayout.Width(110f), GUILayout.Height(32f)) && !OpeningClick)
@@ -1297,7 +1282,7 @@ public sealed class BattlePassPanel
             }
 
             GUI.enabled = true;
-            if (status.Debug)
+            if (ShowDebugTools)
             {
                 GUILayout.Space(8f);
                 GUI.enabled = !_buying;
@@ -1578,8 +1563,48 @@ public sealed class BattlePassPanel
         GUILayout.EndVertical();
     }
 
+    private bool ShowDebugTools => BattlePassSettings.Debug || (_status != null && _status.Debug);
+
+    private void DrawDebugButtons(float width)
+    {
+        GUI.enabled = !_buying;
+        if (GUILayout.Button("TEST TASK", _button, GUILayout.Width(width), GUILayout.Height(34f)))
+        {
+            Plugin.Instance.DebugCompleteNext();
+        }
+
+        GUILayout.Space(8f);
+        int grant = _status != null && _status.GrantAmount > 0 ? _status.GrantAmount : 10;
+        if (GUILayout.Button($"GRANT {grant}", _button, GUILayout.Width(width), GUILayout.Height(34f)))
+        {
+            Plugin.Instance.GrantTickets();
+        }
+
+        GUI.enabled = true;
+        GUILayout.Space(8f);
+    }
+
     private void DrawSettings()
     {
+        GUILayout.BeginVertical(_cardStyle);
+        GUILayout.Label("DEBUG", _header);
+        DrawToggle(
+            "Debug mode",
+            "Same switch as the BepInEx config menu. Shows test tools and logs each raid update.",
+            BattlePassSettings.DebugMode);
+        if (BattlePassSettings.Debug)
+        {
+            GUILayout.Space(4f);
+            GUILayout.BeginHorizontal();
+            DrawDebugButtons(160f);
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.Label("TEST TASK finishes the closest open raid task through the real raid report.", _small);
+        }
+
+        GUILayout.EndVertical();
+        GUILayout.Space(10f);
+
         GUILayout.BeginVertical(_cardStyle);
         GUILayout.Label("IN RAID", _header);
         DrawToggle(
@@ -2051,7 +2076,7 @@ public sealed class BattlePassPanel
         _wheelAngle = _spinFrom + _spinTravel;
         string name = string.IsNullOrEmpty(_spinResult?.Name) ? "Prize" : _spinResult.Name;
         _shopNotice = name + " sent to Messages. Collect it from the SYSTEM chat.";
-        SoundUtil.Play("QuestTurnedIn", "InsuranceItemReturnedToStash", "Ready");
+        WinCelebration.Play();
     }
 
     private void DrawWheel()

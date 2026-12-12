@@ -29,7 +29,7 @@ public class BattlePassRouter(JsonUtil jsonUtil, BattlePassCallbacks callbacks)
             async (url, info, sessionId, output, cancellationToken) =>
                 await callbacks.HandleSpin(url, info, sessionId)
         ),
-        new RouteAction<EmptyRequestData>(
+        new RouteAction<PremiumRequest>(
             BattlePassCallbacks.GrantRoute,
             async (url, info, sessionId, output, cancellationToken) =>
                 await callbacks.HandleGrant(url, info, sessionId)

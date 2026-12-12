@@ -14,6 +14,7 @@ public static class RaidProgress
     private static readonly Dictionary<string, int> WeaponPmcs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, int> WeaponHeadshots = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, int> NamedBosses = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    private static Dictionary<string, int> _firSnapshot = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
     private static readonly Dictionary<string, string> ParentAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -66,6 +67,7 @@ public static class RaidProgress
         WeaponPmcs.Clear();
         WeaponHeadshots.Clear();
         NamedBosses.Clear();
+        _firSnapshot = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         ExtractName = "";
     }
 
@@ -177,7 +179,31 @@ public static class RaidProgress
 
     public static Dictionary<string, int> CopyWeaponHeadshots() => Copy(WeaponHeadshots);
 
-    public static Dictionary<string, int> CopyFirItems() => CountFirItems();
+    public static void RefreshFoundItems()
+    {
+        if (!Active)
+        {
+            return;
+        }
+
+        Dictionary<string, int> live = ReadFirItems();
+        if (live != null)
+        {
+            _firSnapshot = live;
+        }
+    }
+
+    public static Dictionary<string, int> CopyFirItems()
+    {
+        Dictionary<string, int> live = ReadFirItems();
+        if (live != null)
+        {
+            _firSnapshot = live;
+            return live;
+        }
+
+        return new Dictionary<string, int>(_firSnapshot, StringComparer.OrdinalIgnoreCase);
+    }
 
     public static Dictionary<string, int> CopyNamedBosses() => Copy(NamedBosses);
 
@@ -214,7 +240,7 @@ public static class RaidProgress
             "KillScavsWeapon" => Count(WeaponScavs, challenge.Weapon),
             "KillPmcsWeapon" => Count(WeaponPmcs, challenge.Weapon),
             "HeadshotWeapon" => Count(WeaponHeadshots, challenge.Weapon),
-            "FindInRaid" => Count(CountFirItems(), challenge.Tpl),
+            "FindInRaid" => Count(CopyFirItems(), challenge.Tpl),
             "FindInRaidCategory" => CountFirByParent(challenge.Parent),
             _ => 0
         };
@@ -362,36 +388,38 @@ public static class RaidProgress
         }
 
         int total = 0;
-        try
+        foreach (KeyValuePair<string, int> pair in CopyFirItems())
         {
-            GameWorld world = Singleton<GameWorld>.Instance;
-            Player player = world != null ? world.MainPlayer : null;
-            Inventory inventory = player?.InventoryController?.Inventory;
-            if (inventory == null)
+            if (TemplateMatchesParent(pair.Key, want))
             {
-                return 0;
+                total += pair.Value;
             }
-
-            foreach (Item item in inventory.GetPlayerItems(EPlayerItems.Equipment))
-            {
-                if (item == null || !item.SpawnedInSession)
-                {
-                    continue;
-                }
-
-                if (!ItemMatchesParent(item, want))
-                {
-                    continue;
-                }
-
-                total += item.StackObjectsCount > 0 ? item.StackObjectsCount : 1;
-            }
-        }
-        catch
-        {
         }
 
         return total;
+    }
+
+    private static bool TemplateMatchesParent(string tpl, string want)
+    {
+        string current = tpl ?? "";
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int hop = 0; hop < 10 && current.Length > 0 && seen.Add(current); hop++)
+        {
+            if (current.Equals(want, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            string parent = ParentIdOf(FindTemplate(current));
+            if (parent.Length == 0 || parent == "0")
+            {
+                break;
+            }
+
+            current = parent;
+        }
+
+        return false;
     }
 
     private static string ResolveParent(string value)
@@ -403,30 +431,6 @@ public static class RaidProgress
         }
 
         return ParentAliases.TryGetValue(key, out string tpl) ? tpl : key;
-    }
-
-    private static bool ItemMatchesParent(Item item, string want)
-    {
-        string current = item?.StringTemplateId ?? "";
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int hop = 0; hop < 10 && current.Length > 0 && seen.Add(current); hop++)
-        {
-            if (current.Equals(want, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            ItemTemplate template = hop == 0 ? item.Template : FindTemplate(current);
-            string parent = ParentIdOf(template);
-            if (parent.Length == 0 || parent == "0")
-            {
-                break;
-            }
-
-            current = parent;
-        }
-
-        return false;
     }
 
     private static Dictionary<string, ItemTemplate> _templatesById;
@@ -477,14 +481,8 @@ public static class RaidProgress
         }
     }
 
-    private static Dictionary<string, int> CountFirItems()
+    private static Dictionary<string, int> ReadFirItems()
     {
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        if (!Active)
-        {
-            return counts;
-        }
-
         try
         {
             GameWorld world = Singleton<GameWorld>.Instance;
@@ -492,9 +490,10 @@ public static class RaidProgress
             Inventory inventory = player?.InventoryController?.Inventory;
             if (inventory == null)
             {
-                return counts;
+                return null;
             }
 
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (Item item in inventory.GetPlayerItems(EPlayerItems.Equipment))
             {
                 if (item == null || !item.SpawnedInSession)
@@ -512,12 +511,13 @@ public static class RaidProgress
                 counts.TryGetValue(tpl, out int current);
                 counts[tpl] = current + stack;
             }
+
+            return counts;
         }
         catch
         {
+            return null;
         }
-
-        return counts;
     }
 
     private static void Add(Dictionary<string, int> counts, string weapon)
