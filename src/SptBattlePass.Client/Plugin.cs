@@ -263,6 +263,12 @@ public class Plugin : BaseUnityPlugin
             yield break;
         }
 
+        if (raidEnd.Updates == null || raidEnd.Updates.Count == 0)
+        {
+            _panel.SetShopNotice($"{name} did not move. Turn-ins and account tasks still need the real action.");
+            yield break;
+        }
+
         SoundUtil.Play("AchievementCompleted", "QuestCompleted", "ButtonClick");
         _panel.SetShopNotice($"Test raid applied for {name}. +{raidEnd.TicketsEarned} tickets.");
     }

@@ -1345,10 +1345,18 @@ public class BattlePassService(
             return 0;
         }
 
+        string want = ItemParents.Resolve(parent);
         int total = 0;
         foreach (KeyValuePair<string, int> pair in firItems)
         {
-            if (CatalogValidator.ItemMatchesParent(itemHelper, pair.Key, parent))
+            if (string.IsNullOrWhiteSpace(pair.Key))
+            {
+                continue;
+            }
+
+            string have = ItemParents.Resolve(pair.Key);
+            if (have.Equals(want, StringComparison.OrdinalIgnoreCase)
+                || CatalogValidator.ItemMatchesParent(itemHelper, pair.Key, parent))
             {
                 total += Clamp(pair.Value);
             }

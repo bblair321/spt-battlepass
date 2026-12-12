@@ -165,13 +165,37 @@ internal static class DebugRaid
             case "FindInRaidCategory":
                 if (!string.IsNullOrWhiteSpace(challenge.Parent))
                 {
-                    raid.FirItems[challenge.Parent] = need;
+                    raid.FirItems[CategoryTpl(challenge.Parent)] = need;
                 }
 
                 break;
         }
 
         return raid;
+    }
+
+    private static string CategoryTpl(string parent)
+    {
+        switch ((parent ?? "").Trim().ToLowerInvariant())
+        {
+            case "meds":
+                return "543be5664bdc2dd4348b4569";
+            case "medkit":
+            case "medikit":
+                return "5448f39d4bdc2d0a728b4568";
+            case "drugs":
+                return "5448f3a14bdc2d27728b4569";
+            case "barter":
+                return "5448eb774bdc2d0a728b4567";
+            case "electronics":
+                return "57864a66245977548f04a81f";
+            case "building":
+                return "57864ada245977548638de91";
+            case "info":
+                return "5448ecbe4bdc2d60728b4568";
+            default:
+                return parent;
+        }
     }
 
     private static void AddWeapon(Dictionary<string, int> counts, string weapon, int need)
