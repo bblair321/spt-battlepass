@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
-    <Version>0.6.1</Version>
+    <Version>0.6.2</Version>
     <AssemblyName>SptBattlePass</AssemblyName>
     <OutputPath>bin\$(Configuration)\com.bblai.battlepass\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
